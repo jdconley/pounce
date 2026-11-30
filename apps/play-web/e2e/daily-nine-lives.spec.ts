@@ -31,19 +31,21 @@ test("Nine Lives plays to the end: a hint, a wrong number, every cell, Solved", 
   await expect(page.getByText("A miss or a hint costs a life.")).toBeVisible();
   await dismissTip(page);
 
-  // A wrong number: the server says so at once, it turns red, and a life goes. Erase takes it back.
+  // A wrong number: the server says so at once, it turns red, and a life goes; then it leaves by
+  // itself, and its key is dimmed for that cell.
   const open = (await readBoard(page)).find((c) => c.d === 0)!;
   await enter(page, open.i, wrongDigit(solution, open.i));
   await expect(cell(page, open.i)).toHaveAttribute("aria-label", /, wrong$/);
   await expect(lives(page)).toHaveAccessibleName("7 lives left");
   await expect(page.locator(".nl-lost")).toHaveCount(2);
   await expect(page.locator(".tip")).toBeHidden();
-  await page.getByRole("button", { name: "Erase" }).click();
   await expect(cell(page, open.i)).toHaveAttribute("aria-label", /empty$/);
+  await expect(page.locator(`.nl-key[data-key="${wrongDigit(solution, open.i)}"]`)).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Erase" })).toHaveCount(0);
 
-  // A right number stays, and locks: Erase leaves it.
+  // A right number stays, and locks.
   await enter(page, open.i, solution[open.i]!);
-  await page.getByRole("button", { name: "Erase" }).click();
+  await page.keyboard.press("Backspace");
   await expect(cell(page, open.i)).toHaveAttribute("aria-label", new RegExp(`, ${solution[open.i]}$`));
 
   await fill(page, solution);
@@ -126,20 +128,73 @@ test("Nine Lives: hints never take the last life; a resumed run keeps its lives 
   await expect(page.getByRole("group", { name: "Nine Lives" })).toBeVisible();
   await expect(lives(page)).toHaveAccessibleName("1 life left");
   await expect(hint(page)).toBeDisabled();
-  await expect(cell(page, open.i)).toHaveAttribute("aria-label", new RegExp(`, ${wrongDigit(solution, open.i)}, wrong$`));
-  // The same wrong number again isn't sent, and costs nothing.
+  // What was wrong has gone; the same wrong number again isn't sent, and costs nothing.
+  await expect(cell(page, open.i)).toHaveAttribute("aria-label", /empty$/);
   const sent: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("/moves")) sent.push(r.postData() ?? "");
   });
-  await page.getByRole("button", { name: "Erase" }).click();
   await cell(page, open.i).click();
+  await expect(page.locator(`.nl-key[data-key="${wrongDigit(solution, open.i)}"]`)).toBeDisabled();
   await page.keyboard.press(String(wrongDigit(solution, open.i)));
-  await expect(cell(page, open.i)).toHaveAttribute("aria-label", /, wrong$/);
   await page.waitForTimeout(1500);
   expect(sent).toEqual([]);
   await expect(lives(page)).toHaveAccessibleName("1 life left");
   await closeAll(ada.context);
+});
+
+test("Nine Lives: Pencil tests an idea, never sent or checked, kept through leaving; Clear wipes it", async ({ browser }) => {
+  const pip = await newPlayer(browser, "Pip");
+  const { page } = pip;
+  const solution = await openToday(page);
+  const open = (await readBoard(page)).filter((c) => c.d === 0).map((c) => c.i);
+  const sent: string[] = [];
+  page.on("request", (r) => {
+    const body = r.url().includes("/moves") ? (r.postData() ?? "") : "";
+    if (body.includes('"k"')) sent.push(body);
+  });
+  const pencil = page.getByRole("button", { name: "Pencil", exact: true });
+  await pencil.click();
+  await expect(pencil).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Pencil isn't checked.")).toBeVisible();
+  for (const i of open.slice(0, 4)) {
+    await cell(page, i).click();
+    await page.getByRole("button", { name: `Pencil ${wrongDigit(solution, i)}`, exact: true }).click();
+    await expect(cell(page, i)).toHaveAttribute("aria-label", new RegExp(`, pencil ${wrongDigit(solution, i)}$`));
+  }
+  await expect(page.locator(".tip")).toBeHidden();
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: test.info().outputPath("nine-lives-pencil.png") });
+  await scan(page, "Nine Lives pencil");
+  await expect(lives(page)).toHaveAccessibleName("9 lives left");
+
+  // Off to the Dish and back, and a reload: still there.
+  await page.getByRole("button", { name: "Dish" }).first().click();
+  await page.getByRole("button", { name: "Play Nine Lives" }).click();
+  await expect(cell(page, open[0]!)).toHaveAttribute("aria-label", /, pencil \d$/);
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(cell(page, open[1]!)).toHaveAttribute("aria-label", /, pencil \d$/);
+  expect(sent).toEqual([]);
+
+  // Pencil off: a number plays in a pencilled cell, checked, and takes the pencil's place.
+  await enter(page, open[0]!, solution[open[0]!]!);
+  expect(sent).toHaveLength(1);
+  await pencil.click();
+  await page.getByRole("button", { name: "Clear pencil" }).click();
+  await expect(page.locator(".nl-cell .nl-pencil-digit")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Clear pencil" })).toBeDisabled();
+  await closeAll(pip.context);
+});
+
+test("Nine Lives with reduced motion: a wrong number just goes", async ({ browser }) => {
+  const rue = await newPlayer(browser, "Rue", { context: { reducedMotion: "reduce" } });
+  const { page } = rue;
+  const solution = await openToday(page);
+  const i = (await readBoard(page)).find((c) => c.d === 0)!.i;
+  await enter(page, i, wrongDigit(solution, i));
+  await expect(cell(page, i)).toHaveAttribute("aria-label", /empty$/);
+  await closeAll(rue.context);
 });
 
 /** A start from an older app: the page's own start, with the rules that app asks for. */

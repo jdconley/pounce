@@ -1,5 +1,6 @@
 /**
- * Nine Lives being played: the quilt, the lives, the number keys, and Notes, Erase and Hint. The
+ * Nine Lives being played: the quilt, the lives, the number keys, and Notes, Pencil and Hint
+ * (Notes, Erase and Hint on the first rules). While Pencil is on, Clear is where Notes was. The
  * Daily Dish host draws everything else (the bar, the clock, give up, the end).
  *
  * The status row between the quilt and the keys (beside the quilt on wide screens, above the keys)
@@ -17,8 +18,11 @@ import { LifeIcon, Lives, NineLivesGrid, PawDefs, PawTile } from "./grid";
 import {
   adopt,
   answered,
+  clearPencil,
+  dropWrong,
   erase,
   hasLives,
+  hasPencil,
   hintCostsLife,
   hintsSpent,
   isDone,
@@ -28,17 +32,22 @@ import {
   move,
   notQuite,
   press,
+  restore,
   reveal,
   revealSolution,
   start,
   tap,
   toggleNotes,
+  togglePencil,
+  wasTried,
   wrongAt,
   type BoardState,
   type Puzzle,
   type Step,
   type View,
 } from "./model";
+import { loadPad, savePad } from "./pad";
+import { PencilDigit } from "./pencil";
 
 import type { NineLivesDriver } from "./local";
 
@@ -48,12 +57,20 @@ const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: 
 const COST_TIP = "nine-lives.cost";
 const COST_TIP_TEXT = "A miss or a hint costs a life.";
 
+/** The first time Pencil goes on: what it is for. Writing with it learns it. */
+const PENCIL_TIP = "nine-lives.pencil";
+const PENCIL_TIP_TEXT = "Pencil isn't checked.";
+
 /**
- * `playing` false: the run has ended (the host keeps the board up under its end screen), so the
+ * `run`: what this device keeps the player's notes and pencil under. `playing` false: the run has ended (the host keeps the board up under its end screen), so the
  * board takes no more input.
  */
-export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; driver: NineLivesDriver; playing?: boolean }) {
-  const [view, setView] = useState<View>(() => start(props.puzzle, props.state));
+export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; driver: NineLivesDriver; playing?: boolean; run?: string }) {
+  const { run } = props;
+  const [view, setView] = useState<View>(() => {
+    const v = start(props.puzzle, props.state);
+    return run && (props.playing ?? true) ? restore(v, loadPad(run)) : v;
+  });
   const [asking, setAsking] = useState(false);
   useTipsVersion();
   const solved = isSolved(view);
@@ -62,6 +79,12 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
   const nine = hintCostsLife(view);
   const lost = nine && view.lives! < LIVES.nine;
   const live = (props.playing ?? true) && !solved && !out;
+
+  // The pad is kept on this device while the run goes on, and goes with it.
+  useEffect(() => {
+    if (run) savePad(run, live ? { notes: view.notes, pencil: view.pencil } : null);
+    if (!live) setView(clearPencil);
+  }, [run, live, view.notes, view.pencil]);
 
   // The server's board wins when it replaces ours.
   useEffect(() => props.driver.resyncs?.((state) => setView((v) => adopt(v, state))), [props.driver]);
@@ -95,10 +118,10 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
         play(clash ? "nope" : "tick", 0.5);
         buzz(clash ? "nope" : "tap");
       }
-    } else if (step.view.clashBump !== view.clashBump) {
-      // A number already known wrong there: shown wrong again, not sent, no life.
-      play("nope", 0.5);
-      buzz("nope");
+    } else if (step.view.pencilOn && step.view !== view) {
+      learnTip(PENCIL_TIP);
+      play("tick", 0.35);
+      buzz("tap");
     }
     setView(step.view);
   };
@@ -124,6 +147,8 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
       apply(erase(view));
     } else if (e.key === "n" || e.key === "N") {
       setView(toggleNotes(view));
+    } else if (e.key === "p" || e.key === "P") {
+      setView(togglePencil(view));
     }
   };
 
@@ -148,15 +173,18 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
 
   // The heads change only when a life goes: the same element otherwise, so a move never walks them.
   const heads = useMemo(() => (lives ? <Lives id="nl-lives" lives={view.lives!} of={LIVES[view.rules]} /> : null), [lives, view.lives, view.rules]);
+  const pencil = hasPencil(view);
+  const mode = view.pencilOn ? "pencil" : view.notesOn ? "notes" : "play";
+  const said = view.missed && view.wrong[view.missed.cell] && !out ? `${view.wrong[view.missed.cell]}, wrong. ${view.lives} ${view.lives === 1 ? "life" : "lives"} left` : "";
   const message = out ? "Out of lives" : notQuite(view) ? "Not quite" : "";
   const spent = hintsSpent(view);
 
   return (
-    <div class={`nl-play${lives ? " nl-has-lives" : ""}`}>
+    <div class={`nl-play${lives ? " nl-has-lives" : ""}${view.pencilOn ? " nl-pencilling" : ""}`}>
       <PawDefs />
       <div class="nl-layout">
         <div class="nl-board-slot">
-          <NineLivesGrid view={view} solved={solved} onTap={(cell) => live && setView(tap(view, cell))} onKey={onKey} />
+          <NineLivesGrid view={view} solved={solved} onTap={(cell) => live && setView(tap(view, cell))} onKey={onKey} onGone={(cell) => setView((v) => dropWrong(v, cell))} />
         </div>
         <div class="nl-side">
           <div class={`nl-status${message ? " nl-saying" : ""}`}>
@@ -167,35 +195,73 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
           </div>
           <div class={`nl-keys${view.notesOn ? " nl-notes-on" : ""}`}>
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
-              const done = isDone(view, d) && !view.notesOn;
+              const tried = mode === "play" && view.selected !== null && view.cells[view.selected] === 0 && wasTried(view, view.selected, d);
+              const done = isDone(view, d) && mode === "play";
               return (
                 <button
                   type="button"
                   key={d}
                   class="nl-key"
                   data-key={d}
-                  disabled={done || !live}
-                  aria-label={view.notesOn ? `Note ${d}` : String(d)}
+                  disabled={done || tried || !live}
+                  aria-label={mode === "pencil" ? `Pencil ${d}` : mode === "notes" ? `Note ${d}` : String(d)}
                   onClick={() => apply(press(view, d))}
                 >
-                  <PawTile digit={d} kind="mine" hollow={view.notesOn} />
+                  {mode === "pencil" ? (
+                    <span class="nl-pencil-key">
+                      <PencilDigit digit={d} />
+                    </span>
+                  ) : (
+                    <PawTile digit={d} kind="mine" hollow={view.notesOn} />
+                  )}
                 </button>
               );
             })}
           </div>
           <div class="nl-tools">
-            <button
-              type="button"
-              class={`btn small ${view.notesOn ? "nl-notes-active" : "teal"}`}
-              aria-pressed={view.notesOn}
-              disabled={!live}
-              onClick={() => setView(toggleNotes(view))}
-            >
-              {view.notesOn ? "Notes on" : "Notes"}
-            </button>
-            <button type="button" class="btn small" disabled={!live} onClick={() => apply(erase(view))}>
-              Erase
-            </button>
+            {view.pencilOn ? (
+              <button
+                type="button"
+                key="clear"
+                class="btn small violet"
+                aria-label="Clear pencil"
+                disabled={!live || !view.pencil.some(Boolean)}
+                onClick={() => {
+                  play("tick", 0.5);
+                  buzz("tap");
+                  setView(clearPencil);
+                }}
+              >
+                Clear
+              </button>
+            ) : (
+              <button
+                type="button"
+                key="notes"
+                class={`btn small ${view.notesOn ? "nl-notes-active" : "teal"}`}
+                aria-pressed={view.notesOn}
+                disabled={!live}
+                onClick={() => setView(toggleNotes(view))}
+              >
+                {view.notesOn ? "Notes on" : "Notes"}
+              </button>
+            )}
+            {pencil ? (
+              <button
+                type="button"
+                id="nl-pencil"
+                class={`btn small ${view.pencilOn ? "nl-pencil-active" : ""}`}
+                aria-pressed={view.pencilOn}
+                disabled={!live}
+                onClick={() => setView(togglePencil(view))}
+              >
+                Pencil
+              </button>
+            ) : (
+              <button type="button" class="btn small" disabled={!live} onClick={() => apply(erase(view))}>
+                Erase
+              </button>
+            )}
             <button
               type="button"
               id="nl-hint"
@@ -215,7 +281,11 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
           </div>
         </div>
       </div>
-      <Tip id={COST_TIP} anchor="nl-lives" text={COST_TIP_TEXT} show={lost && live} />
+      <span class="sr-only" role="status">
+        {said}
+      </span>
+      <Tip id={PENCIL_TIP} anchor="nl-pencil" text={PENCIL_TIP_TEXT} show={view.pencilOn && live} />
+      <Tip id={COST_TIP} anchor="nl-lives" text={COST_TIP_TEXT} show={lost && live && !view.pencilOn} />
     </div>
   );
 }

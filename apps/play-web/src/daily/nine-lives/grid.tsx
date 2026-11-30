@@ -5,6 +5,7 @@
 import { useRef } from "preact/hooks";
 
 import { hasNote, type View } from "./model";
+import { PencilDefs, PencilDigit } from "./pencil";
 
 import "./nine-lives.css";
 
@@ -27,6 +28,7 @@ export function PawDefs() {
           <ellipse cx="85" cy="40.5" rx="13.5" ry="15" />
         </g>
         <path id="nl-cat-head" d="M7 15 5 2.5 16 9.5Q21 8 26 9.5L37 2.5 35 15Q39 21 36.5 28 32 36.5 21 36.5 10 36.5 5.5 28 3 21 7 15Z" />
+        <PencilDefs />
         {/* A whole head as one shape: nine of them are nine `use`s, with no transform of their own. */}
         {(["cat", "cost"] as const).map((face) => (
           <g id={`nl-head-${face}`} key={face}>
@@ -145,6 +147,7 @@ function label(v: View, i: number): string {
   const where = `Row ${Math.floor(i / 9) + 1}, column ${(i % 9) + 1}`;
   const d = shown(v, i);
   if (d === 0) {
+    if (v.pencil[i]) return `${where}, pencil ${v.pencil[i]}`;
     const notes = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => hasNote(v, i, n));
     return notes.length ? `${where}, notes ${notes.join(" ")}` : `${where}, empty`;
   }
@@ -163,7 +166,7 @@ const keepFocus = (e: MouseEvent): void => e.preventDefault();
  * between cells and no cell's `tabIndex` ever changes: either makes the browser lay out the whole
  * page, a frame's budget on its own. Without `onTap` it is a picture (the TV).
  */
-export function NineLivesGrid(props: { view: View; solved?: boolean; onTap?: (cell: number) => void; onKey?: (e: KeyboardEvent) => void }) {
+export function NineLivesGrid(props: { view: View; solved?: boolean; onTap?: (cell: number) => void; onKey?: (e: KeyboardEvent) => void; onGone?: (cell: number) => void }) {
   const { view: v } = props;
   const sel = v.selected;
   const same = sel !== null && v.cells[sel] !== 0 ? v.cells[sel] : 0;
@@ -183,17 +186,22 @@ export function NineLivesGrid(props: { view: View; solved?: boolean; onTap?: (ce
             const i = (Math.floor(box / 3) * 3 + Math.floor(k / 3)) * 9 + (box % 3) * 3 + (k % 3);
             const d = shown(v, i);
             const kind = d !== 0 ? kindOf(v, i) : null;
-            const wiggle = v.clashes.has(i) || (kind === "clash" && v.missed?.cell === i);
-            const classes = ["nl-cell", lit(sel, i) ? "nl-lit" : "", sel === i ? "nl-selected" : "", d && d === same && sel !== i ? "nl-same" : ""];
+            // A wrong number (lives): it shakes, shows a moment and leaves by itself (`nl-leaving`).
+            const leaving = kind === "clash" && v.cells[i] === 0 && props.onTap !== undefined;
+            const wiggle = v.clashes.has(i);
+            const classes = ["nl-cell", lit(sel, i) ? "nl-lit" : "", sel === i ? "nl-selected" : "", d === 0 && v.pencil[i] ? "nl-pencilled" : "", d && d === same && sel !== i ? "nl-same" : ""];
             const content =
               kind !== null ? (
                 <span
-                  class={`nl-tile-wrap${v.placed?.cell === i && kind !== "clash" ? " nl-pop" : ""}${wiggle ? " nl-wiggle" : ""}${kind === "answer" ? " nl-fill" : ""}`}
-                  key={kind === "answer" ? "a" : wiggle ? `c${v.clashBump}` : v.placed?.cell === i ? `${kind === "pending" ? "q" : "p"}${v.placed.count}` : "t"}
+                  class={`nl-tile-wrap${v.placed?.cell === i && kind !== "clash" ? " nl-pop" : ""}${wiggle ? " nl-wiggle" : ""}${kind === "answer" ? " nl-fill" : ""}${leaving ? " nl-leaving" : ""}`}
+                  onAnimationEnd={leaving ? (e) => e.animationName.startsWith("nl-leave") && props.onGone?.(i) : undefined}
+                  key={kind === "answer" ? "a" : leaving ? `w${d}` : wiggle ? `c${v.clashBump}` : v.placed?.cell === i ? `${kind === "pending" ? "q" : "p"}${v.placed.count}` : "t"}
                   style={{ "--nl-wave": `${(Math.floor(i / 9) + (i % 9)) * 35}ms` }}
                 >
                   <PawTile digit={d} kind={kind} />
                 </span>
+              ) : v.pencil[i] ? (
+                <PencilDigit digit={v.pencil[i]} />
               ) : v.notes[i] ? (
                 <span class="nl-notes" aria-hidden="true">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (

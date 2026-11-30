@@ -13,7 +13,7 @@ import { Lives, NineLivesGrid, PawDefs } from "./grid";
 import { hasLives, hintCostsLife, isSolved, LIVES, start, type BoardState, type Puzzle } from "./model";
 
 export function NineLivesWatch(props: { puzzle: Puzzle; state: BoardState }) {
-  const view = { ...start(props.puzzle, props.state), selected: null };
+  const view = { ...start(props.puzzle, props.state, true), selected: null };
   const lives = hasLives(view);
   const nine = hintCostsLife(view);
   const left = nine ? view.lives! : (view.hintsLeft ?? 0);

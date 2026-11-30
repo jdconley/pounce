@@ -46,12 +46,12 @@ describe("Nine Lives' lives rules, as the server sends them", () => {
 
   test("a wrong number and a hint, played on, read the same as the resumed run", () => {
     const s = nlStart(nl.start);
-    let v = start(s.puzzle, s.state);
+    let v = start(s.puzzle, s.state, true);
     expect(nl.movesRight.reveals).toEqual([]);
     for (const r of nl.movesWrong.reveals as MoveReveal[]) v = wrongAt(v, r);
     v = reveal(v, nl.hint.reveals[0] as { i: number; d: number });
     const resumed = nlStart(nl.resumed);
-    const back = start(resumed.puzzle, resumed.state);
+    const back = start(resumed.puzzle, resumed.state, true);
     expect([v.lives, v.hintsLeft]).toEqual([back.lives, back.hintsLeft]);
     expect(v.wrong).toEqual(back.wrong);
     expect(v.hinted).toEqual(back.hinted);
@@ -94,7 +94,7 @@ describe("Nine Lives' nine rules, as the server sends them", () => {
     for (const r of nl.nineMovesWrong.reveals as MoveReveal[]) v = wrongAt(v, r);
     expect(v.lives).toBe(8);
     v = reveal(v, nl.nineHint.reveals[0] as { i: number; d: number; lives: number });
-    const back = start(nlStart(nl.nineResumed).puzzle, nlStart(nl.nineResumed).state);
+    const back = start(nlStart(nl.nineResumed).puzzle, nlStart(nl.nineResumed).state, true);
     expect([v.lives, back.lives]).toEqual([7, 7]);
     expect(v.wrong).toEqual(back.wrong);
     expect(v.hinted).toEqual(back.hinted);

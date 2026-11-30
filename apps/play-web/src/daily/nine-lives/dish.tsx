@@ -43,7 +43,7 @@ export function driverFor(session: Props["session"]): NineLivesDriver {
 
 function Screen({ session, playing }: Props) {
   const driver = useMemo(() => driverFor(session), [session]);
-  return <NineLivesPlay puzzle={session.start.puzzle} state={session.start.state} driver={driver} playing={playing} />;
+  return <NineLivesPlay puzzle={session.start.puzzle} state={session.start.state} driver={driver} playing={playing} run={session.start.run} />;
 }
 
 /** Out of lives: the board fills in the solution for a moment before the end comes up. */
