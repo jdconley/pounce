@@ -31,6 +31,8 @@ public indirect enum TipTrigger: Hashable, Sendable {
     case unseen(UITip)
     /// Something happened this session (`TipEvent`).
     case event(TipEvent)
+    /// Never a bubble: its screen shows it as a line of its own, once (`TipCenter.line`).
+    case line
     case all([TipTrigger])
 
     func holds(_ facts: TipFacts, seen: Set<UITip>) -> Bool {
@@ -40,6 +42,7 @@ public indirect enum TipTrigger: Hashable, Sendable {
         case .after(let tip): seen.contains(tip)
         case .unseen(let tip): !seen.contains(tip)
         case .event(let event): facts.events.contains(event)
+        case .line: false
         case .all(let triggers): triggers.allSatisfy { $0.holds(facts, seen: seen) }
         }
     }
@@ -53,10 +56,6 @@ public enum TipEvent: String, Hashable, Codable, Sendable {
     case tumbleTrick
     /// Toy Tumble: junk started waiting in this player's meter.
     case tumbleJunk
-    /// Nine Lives: a wrong number or a hint cost a life.
-    case lifeLost
-    /// Nine Lives: Pencil went on.
-    case pencilOn
 }
 
 /// Who a tip is for. Nil means anyone.
@@ -200,10 +199,10 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
         case .tilesView: r(.tiles, "table.view", 101, .unseen(.tableView))
         // The first visit to the Dish: what it is. Playing any puzzle learns it.
         case .dishFirst: r(.dish, "dish.cards", 100, learnedBy: ["dish.play"])
-        // Nine Lives' lives, the first time one goes: what costs one.
-        case .nineLivesCost: r(.daily, "nine-lives-lives", 100, .event(.lifeLost))
-        // Pencil, the first time it is on. Writing with it learns it.
-        case .nineLivesPencil: r(.daily, "nine-lives-pencil", 110, .event(.pencilOn), learnedBy: ["nine-lives.pencil"])
+        // Nine Lives' two, each the first time: what costs a life, and what Pencil is for. Lines in
+        // the lives' row, since a bubble would cover the keys.
+        case .nineLivesCost: r(.daily, "nine-lives.cost", 0, .line)
+        case .nineLivesPencil: r(.daily, "nine-lives.pencil", 0, .line)
         // Only the host's pills are live; a tap on one learns it.
         case .lobbyRules: r(.lobby, "lobby.rules", 97, learnedBy: ["lobby.rules"])
         // Birdwatch's table, one at a time as each comes up: a bid, a card you can't play, trump,

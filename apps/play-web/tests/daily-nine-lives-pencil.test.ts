@@ -217,7 +217,9 @@ const key = (d: number) => root!.querySelector<HTMLButtonElement>(`[data-key="${
 const button = (name: string) => [...root!.querySelectorAll<HTMLButtonElement>(".nl-tools button")].find((b) => (b.getAttribute("aria-label") ?? b.textContent ?? "").trim().startsWith(name));
 const names = () => [...root!.querySelectorAll<HTMLButtonElement>(".nl-tools button")].map((x) => x.textContent!.trim());
 const click = (el: HTMLElement) => act(() => el.click());
-const tips = () => [...document.querySelectorAll(".tip span")].map((t) => t.textContent);
+/** The tip in the lives' row, and its animation as it starts and ends. */
+const tips = () => [...document.querySelectorAll(".nl-line, .tip span")].map((t) => t.textContent);
+const line = (type: "animationstart" | "animationend") => act(() => void document.querySelector(".nl-line")!.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { animationName: "nl-line" })));
 
 describe("the play screen's Pencil", () => {
   test("Notes, Pencil, Hint; Pencil on puts Clear in Notes' slot and leaves Hint where it was", () => {
@@ -230,8 +232,14 @@ describe("the play screen's Pencil", () => {
     expect(button("Clear")!.disabled).toBe(true);
     expect(root!.querySelector(".nl-play")!.classList.contains("nl-pencilling")).toBe(true);
     expect(tips()).toEqual(["Pencil isn't checked."]);
+    expect(root!.querySelector(".nl-status .nl-line")).not.toBeNull();
+    line("animationstart");
+    // Pencil off ends it; it was seen, so it never shows again.
     click(button("Pencil")!);
     expect(names()).toEqual(["Notes", "Pencil", "Hint"]);
+    expect(tips()).toEqual([]);
+    click(button("Pencil")!);
+    expect(tips()).toEqual([]);
   });
 
   test("a first-rules run keeps Erase and has no Pencil", () => {

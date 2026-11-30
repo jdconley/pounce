@@ -202,6 +202,11 @@ someone testing an idea? make it rendered clearly differently". On runs whose nu
   dimmed keys: they can't be sent again. Resuming shows none. A TV still shows each open cell's last
   wrong number, from the state, and out of lives shows the solution, as before.
 - **One tip,** the first time Pencil goes on: "Pencil isn't checked."
+- **A tip never covers a control** (2026-11-30). Both tips, this one and "A miss or a hint costs a
+  life.", show once as a line in the heads' place, in the row's own height, for about 3 seconds.
+  Pencil's goes sooner when the first digit is pencilled or Pencil goes off; the other comes after
+  the lost head has gone, and any press on a key or cell ends it and still does what it means. A
+  life lost brings the heads back at once.
 
 ##### Nine Lives: lives and hints
 

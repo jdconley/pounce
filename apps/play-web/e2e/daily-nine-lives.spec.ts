@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { closeAll, newPlayer, scan } from "./helpers";
-import { cell, dismissTip, enter, fill, lives, openToday, readBoard, wrongDigit } from "./nine-lives-helpers";
+import { cell, enter, fill, lives, openToday, readBoard, wrongDigit } from "./nine-lives-helpers";
 
 /**
  * Nine Lives, the Daily Dish's number grid, end to end against the real Worker (`DAILY=on`), on
@@ -28,8 +28,7 @@ test("Nine Lives plays to the end: a hint, a wrong number, every cell, Solved", 
   const hinted = (await readBoard(page)).find((c) => c.hint)!;
   expect(hinted.d).toBe(solution[hinted.i]);
   await expect(lives(page)).toHaveAccessibleName("8 lives left");
-  await expect(page.getByText("A miss or a hint costs a life.")).toBeVisible();
-  await dismissTip(page);
+  await expect(page.locator(".nl-line")).toHaveText("A miss or a hint costs a life.");
 
   // A wrong number: the server says so at once, it turns red, and a life goes; then it leaves by
   // itself, and its key is dimmed for that cell.
@@ -38,7 +37,7 @@ test("Nine Lives plays to the end: a hint, a wrong number, every cell, Solved", 
   await expect(cell(page, open.i)).toHaveAttribute("aria-label", /, wrong$/);
   await expect(lives(page)).toHaveAccessibleName("7 lives left");
   await expect(page.locator(".nl-lost")).toHaveCount(2);
-  await expect(page.locator(".tip")).toBeHidden();
+  await expect(page.locator(".tip")).toHaveCount(0);
   await expect(cell(page, open.i)).toHaveAttribute("aria-label", /empty$/);
   await expect(page.locator(`.nl-key[data-key="${wrongDigit(solution, open.i)}"]`)).toBeDisabled();
   await expect(page.getByRole("button", { name: "Erase" })).toHaveCount(0);
@@ -68,7 +67,6 @@ test("Nine Lives: nine wrong numbers fill in the solution, Out of lives", async 
   for (const [n, i] of open.slice(0, 9).entries()) {
     await enter(page, i, wrongDigit(solution, i));
     if (n < 8) await expect(lives(page)).toHaveAccessibleName(`${8 - n} ${n === 7 ? "life" : "lives"} left`);
-    await dismissTip(page);
   }
   // The board fills in every open cell with its answer, under one line, then the end.
   await expect(page.locator(".nl-status").getByText("Out of lives")).toBeVisible();
@@ -109,7 +107,6 @@ test("Nine Lives: hints never take the last life; a resumed run keeps its lives 
   for (let n = 8; n > 1; n--) {
     await hint(page).click();
     await expect(lives(page)).toHaveAccessibleName(`${n} lives left`);
-    await dismissTip(page);
   }
   const open = (await readBoard(page)).find((c) => c.d === 0)!;
   await enter(page, open.i, wrongDigit(solution, open.i));
@@ -156,13 +153,15 @@ test("Nine Lives: Pencil tests an idea, never sent or checked, kept through leav
   const pencil = page.getByRole("button", { name: "Pencil", exact: true });
   await pencil.click();
   await expect(pencil).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Pencil isn't checked.")).toBeVisible();
-  for (const i of open.slice(0, 4)) {
+  await expect(page.locator(".nl-line")).toHaveText("Pencil isn't checked.");
+  // Seven first, whatever the day's puzzle: the key a tip once covered.
+  for (const [k, i] of open.slice(0, 4).entries()) {
+    const d = k === 0 ? 7 : wrongDigit(solution, i);
     await cell(page, i).click();
-    await page.getByRole("button", { name: `Pencil ${wrongDigit(solution, i)}`, exact: true }).click();
-    await expect(cell(page, i)).toHaveAttribute("aria-label", new RegExp(`, pencil ${wrongDigit(solution, i)}$`));
+    await page.getByRole("button", { name: `Pencil ${d}`, exact: true }).click();
+    await expect(cell(page, i)).toHaveAttribute("aria-label", new RegExp(`, pencil ${d}$`));
   }
-  await expect(page.locator(".tip")).toBeHidden();
+  await expect(page.locator(".nl-line, .tip")).toHaveCount(0);
   await page.waitForTimeout(600);
   await page.screenshot({ path: test.info().outputPath("nine-lives-pencil.png") });
   await scan(page, "Nine Lives pencil");

@@ -57,6 +57,17 @@ import Testing
         #expect(UITip.learned(by: "table.view") == [.tableView, .tilesView])
     }
 
+    /// Nine Lives' two show as lines in the lives' row, never as a bubble: a bubble covered the keys.
+    @Test func nineLivesTipsAreNeverBubbles() {
+        for tip in [UITip.nineLivesCost, .nineLivesPencil] {
+            #expect(tip.rule.trigger == .line)
+            let facts = TipFacts(
+                screen: .daily, person: "a", opens: 9,
+                visible: [tip.rule.anchor, "nine-lives-lives", "nine-lives-pencil", "nine-lives-hint"])
+            #expect(TipDirector.candidate(facts, seen: []) == nil)
+        }
+    }
+
     @Test func appOpensGateTheLaterTips() {
         let seen: Set<UITip> = [.homeShelf, .homePractice, .homeJoin]
         #expect(TipDirector.candidate(home(newHome, opens: 1), seen: seen) == nil)

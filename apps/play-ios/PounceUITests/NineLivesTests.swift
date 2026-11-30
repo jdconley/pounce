@@ -161,6 +161,65 @@ final class NineLivesTests: XCTestCase {
         XCTAssertFalse(el(app, "nine-lives-clear").isEnabled)
     }
 
+    /// The tips show in the heads' place and cover no control: with Pencil's up, every key, button and
+    /// cell takes a tap, and 5 (once under the bubble) pencils at once. A tap ends the cost's line too,
+    /// and still does what it means.
+    func testTheTipsCoverNothing() throws { try tipsCoverNothing() }
+
+    func testTheTipsCoverNothingAtTheLargestText() throws {
+        try tipsCoverNothing(args: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], name: "-largest-text")
+    }
+
+    func testTheTipsCoverNothingOnAnIPadOnItsSide() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("an iPad") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        try tipsCoverNothing(name: "-landscape")
+    }
+
+    /// Keeps a picture where the runner says (`DAILY_SHOTS_DIR`).
+    private func picture(_ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["DAILY_SHOTS_DIR"], !dir.isEmpty else { return }
+        Thread.sleep(forTimeInterval: 0.3)
+        let device = UIDevice.current.name.lowercased().replacingOccurrences(of: " ", with: "-")
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(device)-\(name).png"))
+    }
+
+    private func tipsCoverNothing(args: [String] = [], name: String = "") throws {
+        let app = Live.app()
+        app.launchArguments = Live.arguments(speed: 1) + ["-uitest-reset", "-seed-people", "-ui-tips"] + Self.quiet + args
+        app.launch()
+        try open(app)
+        let start = try cells(app).digits
+        let solution = try XCTUnwrap(GridSolver.solve(start))
+        let open = (0..<81).filter { start[$0] == 0 }
+        el(app, "nine-lives-cell-\(open[0])").tap()
+        let places = { ["nine-lives-grid", "nine-lives-pencil", "nine-lives-hint"].map { self.el(app, $0).frame } }
+        let before = places()
+        el(app, "nine-lives-pencil").tap()
+        // The line, at once; before, the bubble, a moment later.
+        XCTAssertTrue(until(3) { self.el(app, "nine-lives-tip").exists || self.el(app, "tip").exists }, "no tip")
+        XCTAssertEqual(places(), before, "something moved")
+        picture("pencil\(name)")
+        el(app, "nine-lives-key-5").tap()
+        XCTAssertTrue(until(2) { self.value(self.el(app, "nine-lives-cell-\(open[0])")) == "Pencil 5" }, "5 wasn't pencilled: something covered its key")
+        XCTAssertFalse(el(app, "tip").exists, "a bubble over the controls")
+        XCTAssertTrue(until(2) { !self.el(app, "nine-lives-tip").exists }, "the line stayed past the first digit")
+
+        // The first life, to a hint: the head goes, then the line.
+        el(app, "nine-lives-hint").tap()
+        XCTAssertTrue(until(4) { self.el(app, "nine-lives-tip").exists }, "no line for the life")
+        picture("cost\(name)")
+        let free = try XCTUnwrap(try cells(app).values.firstIndex { $0 == "Empty" })
+        el(app, "nine-lives-cell-\(free)").tap()
+        XCTAssertTrue(until(1) { !self.el(app, "nine-lives-tip").exists }, "a tap didn't end the line")
+        el(app, "nine-lives-pencil").tap()
+        XCTAssertFalse(until(1) { self.el(app, "nine-lives-tip").exists }, "the Pencil line came twice")
+        el(app, "nine-lives-key-\(solution[free])").tap()
+        XCTAssertTrue(until(5) { self.value(self.el(app, "nine-lives-cell-\(free)")) == "\(solution[free])" }, "the tap didn't play")
+    }
+
     /// Nine wrong numbers end the run: "Out of lives", the solution fills in, then the end screen.
     func testNineWrongNumbersFailAndShowTheSolution() throws {
         // At the real pace, so the board's last word (about 2.6 seconds) is long enough to read.

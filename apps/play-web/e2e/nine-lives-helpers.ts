@@ -103,9 +103,3 @@ export async function enter(page: Page, i: number, d: number) {
 
 /** The lives left, as the counter says them. */
 export const lives = (page: Page) => page.getByRole("img", { name: /li(fe|ves) left$/ });
-
-/** Dismisses a tip, if one is up. */
-export async function dismissTip(page: Page) {
-  const x = page.getByRole("button", { name: "Dismiss tip" });
-  if (await x.isVisible().catch(() => false)) await x.click();
-}
