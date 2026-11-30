@@ -50,7 +50,7 @@ shot 3-purr 8 -seed-people -demo purr-draw -purr-ink
 # Birdwatch (1.3): a trick on the sill with cards you can't play dimmed.
 shot 4-bird 8 -seed-people -demo bird-play
 # The Daily Dish (1.2): today's four puzzles and the family board, everyone done; then Nine Lives
-# half filled, with its lives and free hints (`-demo-dish` referees it in the app).
+# half filled, with its lives and hints (`-demo-dish` referees it in the app).
 shot 5-dish 7 -seed-people -demo-streaks -demo-dish done -show-dish
 shot 6-puzzle 7 -seed-people -demo-streaks -demo-dish done -show-daily nine-lives
 shot 7-us 7 -seed-people -demo-streaks -show-us
