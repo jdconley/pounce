@@ -20,8 +20,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     IPHONEOS_DEPLOYMENT_TARGET: "26.0"
     TVOS_DEPLOYMENT_TARGET: "26.0"
-    # One version for every target: the app, its extensions and the Apple TV app (one App Store
-    # record, universal purchase). CI sets the build number on the command line (testflight.sh).
+    # The iPhone and iPad app's version, and its extensions'. The Apple TV app (the same App Store
+    # record, universal purchase) has its own, under PounceTV: a version closes to new builds once it
+    # is on the App Store. CI sets the build number on the command line (testflight.sh).
     MARKETING_VERSION: "1.4"
     CURRENT_PROJECT_VERSION: "1"
 packages:
@@ -219,6 +220,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.conleychaos.play
         PRODUCT_NAME: PounceTV
+        MARKETING_VERSION: "1.4.1"
         TARGETED_DEVICE_FAMILY: "3"
         INFOPLIST_FILE: PounceTV/Info.plist
         CODE_SIGN_ENTITLEMENTS: PounceTV/PounceTV.entitlements
