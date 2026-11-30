@@ -169,6 +169,8 @@ struct NineLivesPlayView: View {
                     PawTile(digit: d, kind: .mine, size: size)
                 }
             }
+            // The same box in every mode: nothing below moves when one turns on.
+            .frame(width: size, height: size)
             .opacity(done || tried ? 0.35 : 1)
             .compositingGroup()
         }
