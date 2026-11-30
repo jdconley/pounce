@@ -386,24 +386,19 @@ span.nl-cell {
   stroke: var(--ink);
   stroke-width: 5;
   stroke-linejoin: round;
-  transform: translateY(2.5px);
 }
 
-.nl-cat-eyes {
+.nl-cat-eye {
   fill: var(--ink);
 }
 
 /* A lost life: the head's ghost, where it was. */
-.nl-lost .nl-cat-rim {
-  fill: none;
+.nl-cat-ghost {
+  fill: rgba(27, 11, 58, 0.45);
   stroke: rgba(255, 255, 255, 0.42);
   stroke-width: 2.5;
+  stroke-linejoin: round;
   stroke-dasharray: 4 3.4;
-  transform: none;
-}
-
-.nl-lost .nl-cat-face {
-  fill: rgba(27, 11, 58, 0.45);
 }
 
 /* The life that just went: the full head jumps up and away, once. */
@@ -421,11 +416,6 @@ span.nl-cell {
   0% { opacity: 1; transform: none; }
   30% { opacity: 1; transform: translateY(-35%) scale(1.25) rotate(-8deg); }
   100% { opacity: 0; transform: translateY(-120%) scale(0.6) rotate(18deg); }
-}
-
-/* A nine-lives ghost is smaller on its row, so it reads as gone at a glance among eight others. */
-.nl-lives-nine .nl-lost > .nl-cat {
-  transform: scale(0.8);
 }
 
 /* What a hint costs, on its button: a cat's head beside the word. */

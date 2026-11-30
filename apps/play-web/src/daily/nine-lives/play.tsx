@@ -7,7 +7,7 @@
  * one line the board ever says: "Out of lives", or "Not quite" for a run on the first rules. The
  * Hint button shows what a hint costs: a cat's head (nine), or the hints left (lives).
  */
-import { useEffect, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 
 import { buzz } from "../../lib/haptics";
 import { play } from "../../lib/sound";
@@ -146,6 +146,8 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
     }
   };
 
+  // The heads change only when a life goes: the same element otherwise, so a move never walks them.
+  const heads = useMemo(() => (lives ? <Lives id="nl-lives" lives={view.lives!} of={LIVES[view.rules]} /> : null), [lives, view.lives, view.rules]);
   const message = out ? "Out of lives" : notQuite(view) ? "Not quite" : "";
   const spent = hintsSpent(view);
 
@@ -158,7 +160,7 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
         </div>
         <div class="nl-side">
           <div class={`nl-status${message ? " nl-saying" : ""}`}>
-            {lives ? <Lives id="nl-lives" lives={view.lives!} of={LIVES[view.rules]} /> : null}
+            {heads}
             <div class={`nl-not-quite${message ? " nl-show" : ""}`} key={out ? "out" : view.notQuiteBump} role="status" aria-live="polite">
               {message}
             </div>

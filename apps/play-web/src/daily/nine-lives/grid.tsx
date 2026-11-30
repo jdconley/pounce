@@ -27,6 +27,16 @@ export function PawDefs() {
           <ellipse cx="85" cy="40.5" rx="13.5" ry="15" />
         </g>
         <path id="nl-cat-head" d="M7 15 5 2.5 16 9.5Q21 8 26 9.5L37 2.5 35 15Q39 21 36.5 28 32 36.5 21 36.5 10 36.5 5.5 28 3 21 7 15Z" />
+        {/* A whole head as one shape: nine of them are nine `use`s, with no transform of their own. */}
+        {(["cat", "cost"] as const).map((face) => (
+          <g id={`nl-head-${face}`} key={face}>
+            <path class="nl-cat-rim" d="M7 17.5 5 5 16 12Q21 10.5 26 12L37 5 35 17.5Q39 23.5 36.5 30.5 32 39 21 39 10 39 5.5 30.5 3 23.5 7 17.5Z" />
+            <use href="#nl-cat-head" fill={`url(#nl-face-${face})`} />
+            <ellipse class="nl-cat-eye" cx="15" cy="22" rx="2.6" ry="3.4" />
+            <ellipse class="nl-cat-eye" cx="27" cy="22" rx="2.6" ry="3.4" />
+            <path class="nl-cat-eye" d="M18.5 27.5h5L21 30Z" />
+          </g>
+        ))}
         {(
           [
             ["given", "#ffffff", "#ffffff", "#ebe6f5"],
@@ -68,13 +78,7 @@ export function PawTile(props: { digit: number; kind: TileKind; hollow?: boolean
 export function LifeIcon() {
   return (
     <svg viewBox="0 0 42 40" class="nl-cat nl-cost" aria-hidden="true">
-      <use href="#nl-cat-head" class="nl-cat-rim" />
-      <use href="#nl-cat-head" class="nl-cat-face" fill="url(#nl-face-cost)" />
-      <g class="nl-cat-eyes">
-        <ellipse cx="15" cy="22" rx="3" ry="3.8" />
-        <ellipse cx="27" cy="22" rx="3" ry="3.8" />
-        <path d="M18 27.5h6L21 30.5Z" />
-      </g>
+      <use href="#nl-head-cost" />
     </svg>
   );
 }
@@ -83,18 +87,11 @@ export function LifeIcon() {
  * One life: a cat's head. A lost one stays as a ghost in its place; `pop` (a life lost while
  * watching) also sends a copy of the full head up and away, once.
  */
-function CatHead(props: { lost: boolean; pop: boolean }) {
+function CatHead(props: { lost: boolean; pop: boolean; small?: boolean }) {
+  // Among nine, a ghost is smaller (a wider view of it), so it reads as gone at a glance.
   const head = (
-    <svg viewBox="0 0 42 40" class="nl-cat" aria-hidden="true">
-      <use href="#nl-cat-head" class="nl-cat-rim" />
-      <use href="#nl-cat-head" class="nl-cat-face" fill={props.lost ? undefined : "url(#nl-face-cat)"} />
-      {props.lost ? null : (
-        <g class="nl-cat-eyes">
-          <ellipse cx="15" cy="22" rx="2.6" ry="3.4" />
-          <ellipse cx="27" cy="22" rx="2.6" ry="3.4" />
-          <path d="M18.5 27.5h5L21 30Z" />
-        </g>
-      )}
+    <svg viewBox={props.lost && props.small ? "-5 -5 52 50" : "0 0 42 40"} class="nl-cat" aria-hidden="true">
+      {props.lost ? <use href="#nl-cat-head" class="nl-cat-ghost" /> : <use href="#nl-head-cat" />}
     </svg>
   );
   return (
@@ -118,7 +115,7 @@ export function Lives(props: { lives: number; of: number; id?: string }) {
   return (
     <span class={`nl-lives${props.of > 3 ? " nl-lives-nine" : ""}`} id={props.id} role="img" aria-label={props.lives === 1 ? "1 life left" : `${props.lives} lives left`}>
       {Array.from({ length: props.of }, (_, k) => (
-        <CatHead key={k} lost={k >= props.lives} pop={k >= props.lives && k < from} />
+        <CatHead key={k} lost={k >= props.lives} pop={k >= props.lives && k < from} small={props.of > 3} />
       ))}
     </span>
   );
