@@ -388,13 +388,13 @@ function dishSection(): string {
 <p class="sub">Four new puzzles every day, the same for the whole family. Easy on Monday, harder by Saturday.</p>
 <ul class="puzzles">
 ${puzzle(a.calico, "teal", "Sniff", "Words", "Find the five-letter word in six tries.")}
-${puzzle(a.tuxedo, "pink", "Nine Lives", "Numbers", "Fill the grid. Every row, column and box gets 1 to 9 once. Three lives, three free hints.")}
+${puzzle(a.tuxedo, "pink", "Nine Lives", "Numbers", "Fill the grid. Every row, column and box gets 1 to 9 once. Nine lives. A wrong number or a hint costs one.")}
 ${puzzle(a.asleep, "violet", "Cat Nap", "Logic", "One cat in each row, column and patch. No two cats touch.")}
 ${puzzle(a.leap, "orange", "Box Fort", "Blocks", "Drag pieces onto the rug. Fill a line to clear it.")}
 </ul>
 <p class="sub">A family board shows how everyone did today, and every puzzle counts toward your streaks.</p>
 <a class="btn web" href="${DISH}">Play today's puzzles</a>
-<p class="dish-note">In the iPhone and iPad app, and in your browser. Nine Lives' lives and hints come to the app in 1.4.</p>
+<p class="dish-note">In the iPhone and iPad app, and in your browser. Nine Lives' nine lives come to the app in 1.4.</p>
 </div>
 </section>`;
 }
