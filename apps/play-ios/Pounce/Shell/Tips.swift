@@ -249,6 +249,7 @@ enum UITipCopy {
         case .tilesView: String(localized: "Your cards are here. The table is on the TV.", comment: "Tip on a table a TV shows: the Cards/Table switch, the first time the phone shows just its cards")
         case .dishFirst: String(localized: "Four new puzzles every day.", comment: "Tip on the Daily Dish, first visit: the puzzle cards")
         case .nineLivesCost: String(localized: "A miss or a hint costs a life.", comment: "Tip in Nine Lives, at the nine cat heads, after the first life goes, to a wrong number or a hint")
+        case .nineLivesPencil: String(localized: "Pencil isn't checked.", comment: "Tip in Nine Lives, at the Pencil button, the first time it is on")
         case .lobbyRules: String(localized: "Pick the rules your family plays.", comment: "Tip in the Birdwatch lobby: the three rule-set pills")
         case .birdSign: String(localized: "Each cat's bid shows on its sign.", comment: "Tip at Birdwatch's table: a cat's bid sign")
         case .birdDimmed: String(localized: "Dim cards can't be played. Follow suit.", comment: "Tip at Birdwatch's table: a dimmed card in your hand")

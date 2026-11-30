@@ -1,5 +1,6 @@
 import Observation
 import PounceKit
+import SwiftUI
 
 /// The server's answer to one set under the lives and nine rules.
 enum NineLivesCheck: Sendable, Equatable {
@@ -30,14 +31,16 @@ protocol NineLivesDriver: AnyObject {
 ///
 /// Under the lives and nine rules (docs/daily-protocol.md, "## Nine Lives") a set shows at once and waits
 /// for the server: a right digit locks, a wrong one comes out of the board and shows red in its
-/// cell until it's replaced or erased, and costs a life. Under nine a hint costs one too. Erase is the
-/// phone's own: nothing is sent.
+/// cell for a moment, and costs a life. Under nine a hint costs one too. The pad (`NineLivesPad`: notes
+/// and Pencil's digits) is the phone's own: never sent, never checked.
 @MainActor @Observable
 final class NineLivesModel {
     private(set) var board: NineLivesBoard
     private(set) var clashes: Set<Int>
     private(set) var marks = NineLivesMarks()
-    private(set) var notesOn = false
+    /// What a number key does: plays it, notes it, or pencils it in.
+    enum Mode { case play, notes, pencil }
+    private(set) var mode = Mode.play
     /// A hint is on its way.
     private(set) var asking = false
     /// Bumped when "Not quite" appears, so it shakes.
@@ -47,20 +50,50 @@ final class NineLivesModel {
     /// False once the run has ended (the host shows its end screen over the board).
     private(set) var playing = true
 
+    /// The player's own notes and pencil. `marks` draws them.
+    private(set) var pad = NineLivesPad()
+    /// Bumped on each wrong number, with the words for VoiceOver (it leaves the cell by itself).
+    private(set) var missWords: String?
+
     @ObservationIgnored private weak var driver: (any NineLivesDriver)?
     @ObservationIgnored private var placements = 0
     /// Sets waiting for the server's verdict, by cell (lives rules).
     @ObservationIgnored private var pending: [Int: Int] = [:]
+    /// The run's pad on this device changed (nil: the run is over, forget it).
+    @ObservationIgnored private let keep: (NineLivesPad?) -> Void
+    /// Each cell's latest wrong number, so an older one's time never takes a newer one off.
+    @ObservationIgnored private var misses: [Int: Int] = [:]
+    @ObservationIgnored private var missCount = 0
 
-    init(board: NineLivesBoard, driver: any NineLivesDriver) {
+    /// How long a wrong number shows before it leaves. Not paced: it is reading time.
+    static let missShown = Duration.milliseconds(1500)
+
+    /// `pad`: what this device kept for the run. `keep` hears every change to it.
+    init(board: NineLivesBoard, driver: any NineLivesDriver, pad: NineLivesPad? = nil, keep: @escaping (NineLivesPad?) -> Void = { _ in }) {
         self.board = board
         self.driver = driver
+        self.keep = keep
         clashes = board.playsLives ? [] : Set(board.clashes)
         marks.notes = Array(repeating: [], count: NineLivesBoard.cellCount)
         marks.solved = board.looksSolved
         marks.solution = board.solution
         marks.selected = board.isOutOfLives ? nil : (0..<NineLivesBoard.cellCount).first { board.cells[$0] == 0 }
         if board.isOutOfLives { playing = false }
+        if live, let pad {
+            self.pad = pad.kept(on: board)
+            drawPad()
+        }
+    }
+
+    var notesOn: Bool { mode == .notes }
+    var pencilOn: Bool { mode == .pencil }
+    /// Pencil is for runs whose numbers are checked: the first rules' cells can be changed anyway.
+    var hasPencil: Bool { lives }
+    var anyPencil: Bool { !pad.pencil.isEmpty }
+    /// The server already called `digit` wrong in the selected cell: its key is dimmed, never sent again.
+    func wasTried(_ digit: Int) -> Bool {
+        guard mode == .play, let cell = marks.selected, lives, board.cells[cell] == 0 else { return false }
+        return board.costALife(cell, digit)
     }
 
     var lives: Bool { board.playsLives }
@@ -94,24 +127,62 @@ final class NineLivesModel {
         marks.selected = cell
     }
 
-    func toggleNotes() {
+    func toggleNotes() { turn(.notes) }
+    func togglePencil() { if hasPencil { turn(.pencil) } }
+
+    /// Notes and Pencil: one at a time, and the same again turns it off.
+    private func turn(_ to: Mode) {
         guard live else { return }
-        notesOn.toggle()
+        mode = mode == to ? .play : to
+        marks.pencilling = pencilOn
+    }
+
+    /// Clear: every pencilled digit goes, with a fade.
+    func clearPencil(animated: Bool = true) {
+        guard live, anyPencil else { return }
+        pad.clearPencil()
+        withAnimation(animated ? .easeOut(duration: 0.2).paced : nil) { drawPad() }
+        keep(pad)
+    }
+
+    /// `marks` draws the pad.
+    private func drawPad() {
+        marks.notes = (0..<NineLivesBoard.cellCount).map { pad.notes($0) }
+        marks.pencil = pad.pencil
+    }
+
+    private func change(_ edit: (inout NineLivesPad) -> Void) {
+        var next = pad
+        edit(&next)
+        guard next != pad else { return }
+        pad = next
+        drawPad()
+        if live { keep(pad) }
+    }
+
+    /// The run is over: the pencil goes, and the pad with it.
+    private func closePad() {
+        mode = .play
+        marks.pencilling = false
+        pad.clearPencil()
+        marks.pencil = [:]
+        keep(nil)
     }
 
     /// The run has ended: no more input. Out of lives, the solution shows once it is here.
     func end() {
         playing = false
         marks.selected = nil
-        notesOn = false
+        closePad()
     }
 
-    /// A number pressed: a note in notes mode, else the cell's digit.
+    /// A number pressed: a pencilled digit or a note in those modes, else the cell's digit.
     func press(_ digit: Int) {
         guard let cell = marks.selected, live, !board.isLocked(cell) else { return }
-        if notesOn {
-            guard board.cells[cell] == 0, marks.wrong[cell] == nil else { return }
-            if marks.notes[cell].contains(digit) { marks.notes[cell].remove(digit) } else { marks.notes[cell].insert(digit) }
+        if mode != .play {
+            guard board.cells[cell] == 0 else { return }
+            marks.wrong[cell] = nil
+            if pencilOn { change { $0.write(digit, in: cell) } } else { change { $0.note(digit, in: cell) } }
             return
         }
         if lives {
@@ -123,16 +194,11 @@ final class NineLivesModel {
         }
     }
 
+    /// The first rules' Erase: the cell's digit, or its notes. Checked numbers lock, so there is
+    /// nothing to erase under lives.
     func erase() {
-        guard let cell = marks.selected, live, !board.isLocked(cell) else { return }
-        if lives, marks.wrong[cell] != nil {
-            // The phone's own: the server never held it.
-            marks.wrong[cell] = nil
-        } else if !lives, board.cells[cell] != 0 {
-            play(.clear(cell: cell))
-        } else {
-            marks.notes[cell] = []
-        }
+        guard let cell = marks.selected, live, !lives, !board.isLocked(cell) else { return }
+        if board.cells[cell] != 0 { play(.clear(cell: cell)) } else { change { $0.clearNotes(cell) } }
     }
 
     func hint() async {
@@ -158,6 +224,13 @@ final class NineLivesModel {
         clashes = lives ? [] : Set(board.clashes)
         marks.wrong = marks.wrong.filter { board.cells[$0.key] == 0 }
         marks.solved = board.looksSolved
+        pad = pad.kept(on: board)
+        drawPad()
+        if !hasPencil, pencilOn {
+            mode = .play
+            marks.pencilling = false
+        }
+        if live { keep(pad) }
         if let solution = board.solution { showSolution(solution) }
         if let s = marks.selected, board.isLocked(s) { marks.selected = nil }
     }
@@ -165,16 +238,11 @@ final class NineLivesModel {
     // MARK: the lives rules
 
     private func set(_ cell: Int, _ digit: Int) {
-        guard marks.wrong[cell] != digit else { return }
-        if board.costALife(cell, digit) {
-            // Already wrong once: shown again, never sent again (it would cost another life).
-            marks.wrong[cell] = digit
-            marks.wrongBump += 1
-            marks.wrongCell = cell
-            return
-        }
+        // Already wrong there: never sent again (it would cost another life). Its key is dimmed.
+        guard !board.costALife(cell, digit) else { return }
         guard board.apply(.set(cell: cell, digit: digit)) == nil else { return }
         marks.wrong[cell] = nil
+        change { $0.played(cell) }
         pending[cell] = digit
         marks.pending.insert(cell)
         placements += 1
@@ -200,14 +268,18 @@ final class NineLivesModel {
             afterRight(cell, digit: digit)
         case .wrong(let left, let solution):
             board.applyWrong(cell: cell, digit: digit, lives: left)
-            if board.cells[cell] == 0 { marks.wrong[cell] = digit }
+            if board.cells[cell] == 0 { showMiss(cell, digit) }
             marks.wrongBump += 1
             marks.wrongCell = cell
             livesLostBump += 1
+            missWords =
+                board.lives == 1
+                ? String(localized: "\(digit), wrong. 1 life left", comment: "VoiceOver: a wrong number in Nine Lives, one life left")
+                : String(localized: "\(digit), wrong. \(board.lives) lives left", comment: "VoiceOver: a wrong number in Nine Lives, e.g. 5, wrong. 8 lives left")
             if let solution { board.applySolution(solution) }
             if board.isOutOfLives {
                 marks.selected = nil
-                notesOn = false
+                closePad()
                 if let solution = board.solution { showSolution(solution) }
             }
         case .refused:
@@ -216,12 +288,30 @@ final class NineLivesModel {
         }
     }
 
+    /// A wrong number shows red a moment, then leaves by itself: nothing needs erasing.
+    private func showMiss(_ cell: Int, _ digit: Int) {
+        missCount += 1
+        let mine = missCount
+        misses[cell] = mine
+        marks.wrong[cell] = digit
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.missShown)
+            guard let self, misses[cell] == mine, marks.wrong[cell] != nil else { return }
+            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.25)) { self.marks.wrong[cell] = nil }
+        }
+    }
+
+    #if DEBUG
+    /// The demo's wrong number, which stays for its picture.
+    func demoMiss(_ cell: Int, _ digit: Int) { marks.wrong[cell] = digit }
+    #endif
+
     private func afterRight(_ cell: Int, digit: Int) {
-        marks.notes[cell] = []
-        for p in NineLivesBoard.peers(of: cell) { marks.notes[p].remove(digit) }
+        change { $0.settled(cell, digit: digit) }
         if isSolved {
             marks.solved = true
             marks.selected = nil
+            closePad()
         }
     }
 
@@ -245,9 +335,8 @@ final class NineLivesModel {
     }
 
     private func afterPlacing(_ cell: Int, digit: Int) {
-        marks.notes[cell] = []
         // A placed digit can't be a note anywhere it would clash.
-        for p in NineLivesBoard.peers(of: cell) { marks.notes[p].remove(digit) }
+        change { $0.settled(cell, digit: digit) }
         placements += 1
         marks.placed = (cell, placements)
         let before = clashes
@@ -263,6 +352,7 @@ final class NineLivesModel {
         if isSolved {
             marks.solved = true
             marks.selected = nil
+            closePad()
         }
     }
 }

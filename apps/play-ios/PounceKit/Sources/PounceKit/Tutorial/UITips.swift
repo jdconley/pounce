@@ -55,6 +55,8 @@ public enum TipEvent: String, Hashable, Codable, Sendable {
     case tumbleJunk
     /// Nine Lives: a wrong number or a hint cost a life.
     case lifeLost
+    /// Nine Lives: Pencil went on.
+    case pencilOn
 }
 
 /// Who a tip is for. Nil means anyone.
@@ -134,6 +136,8 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
     case dishFirst = "ui.dish.first"
     // Nine Lives: the first life gone, to a miss or a hint
     case nineLivesCost = "ui.nineLives.cost"
+    // Nine Lives: Pencil, the first time it goes on
+    case nineLivesPencil = "ui.nineLives.pencil"
     // Birdwatch: the lobby's rule sets, then the table's first hands (design §5.8)
     case lobbyRules = "ui.lobby.rules"
     case birdSign = "ui.bird.sign"
@@ -198,6 +202,8 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
         case .dishFirst: r(.dish, "dish.cards", 100, learnedBy: ["dish.play"])
         // Nine Lives' lives, the first time one goes: what costs one.
         case .nineLivesCost: r(.daily, "nine-lives-lives", 100, .event(.lifeLost))
+        // Pencil, the first time it is on. Writing with it learns it.
+        case .nineLivesPencil: r(.daily, "nine-lives-pencil", 110, .event(.pencilOn), learnedBy: ["nine-lives.pencil"])
         // Only the host's pills are live; a tap on one learns it.
         case .lobbyRules: r(.lobby, "lobby.rules", 97, learnedBy: ["lobby.rules"])
         // Birdwatch's table, one at a time as each comes up: a bid, a card you can't play, trump,

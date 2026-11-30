@@ -414,8 +414,8 @@ Spec: [Nine Lives: lives and hints](superpowers/specs/2026-11-20-daily-games-des
   - `"solution": [81]` is added once the run ended out of lives, and only then.
 - **A set** goes only in an open cell: not a given, not hinted, not already holding its answer
   (`illegal`). Its answer's digit stays and locks; a wrong one costs a life and changes no cell.
-- **`clear` is `illegal`.** The server holds no wrong numbers to clear; erasing one shown on the
-  phone is the phone's.
+- **`clear` is `illegal`.** The server holds no wrong numbers to clear. Notes and pencilled digits
+  (spec, "Nine Lives: pencil") are the client's own and never sent.
 - **Reveals,** in a moves answer, one per wrong set: `{ "k": "wrong", "i", "d", "lives": <left> }`.
   The set that leaves 0 ends the run `missed`, and its reveal also carries `"solution": [81]`. A
   right set reveals nothing.

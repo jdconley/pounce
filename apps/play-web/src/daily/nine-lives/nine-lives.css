@@ -591,7 +591,7 @@ span.nl-cell {
   background: rgb(52, 24, 104);
   border-style: dashed;
   border-color: var(--nl-pencil);
-  box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink);
+  box-shadow: 0 0 0 2px var(--ink), 0 5px 0 2px var(--ink);
   color: var(--nl-pencil);
 }
 

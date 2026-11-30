@@ -173,6 +173,36 @@ This replaces the three lives and three separate hints below; everything else th
   draws them. Hints already paid for with lives add no time.)* A start asking for nine on an open
   run begun under older rules plays that run's rules, so today's apps draw all three.
 
+##### Nine Lives: pencil
+
+*Added 2026-11-30. JD: "why is there an erase button now. wrong moves are immediately invalidated
+and you lose a life. maybe instead we can add a 'pencil' mode where moves are not validated for
+someone testing an idea? make it rendered clearly differently". On runs whose numbers are checked
+(nine and lives). First-rules runs keep Notes, Erase and Hint: their cells can be changed.*
+
+- **No Erase.** The buttons are Notes, Pencil and Hint, in the same places on every screen.
+- **Pencil is a mode, like Notes.** Turning one on turns the other off. While it is on a number key
+  writes a full-size pencilled digit in the selected open cell. The same digit again takes it out;
+  another replaces it. It is the client's own: never sent, never checked, never a life, never
+  progress, never marked as a clash, never on a TV.
+- **Kept like notes.** Notes and pencilled digits stay on this device, through leaving and
+  resuming. *(Ruling: until now notes went when the puzzle's screen did, so both are kept now, by
+  run, for the last eight runs on the device.)* A pencilled digit goes when its cell is answered,
+  and all of them when the run ends. Notes under one are hidden and come back.
+- **Undoing the idea.** While Pencil is on, Clear is where Notes was. It wipes every pencilled
+  digit, with no question, and is disabled when there are none. It is never in Hint's place, so a
+  double tap can't cost a life.
+- **With Pencil off,** a number in a pencilled cell plays as usual (checked, may cost a life) and
+  takes the pencil's place.
+- **Clearly different.** A pencilled digit is drawn by hand in mint strokes on a dark cell with a
+  dashed edge and no paw tile. While Pencil is on, the keys, the selection ring and the Pencil
+  button take the same look.
+- **A wrong number leaves by itself.** It shows red with its shake, and about 1.5 seconds later it
+  fades (with Reduce Motion it just goes). With that cell selected, digits already wrong there are
+  dimmed keys: they can't be sent again. Resuming shows none. A TV still shows each open cell's last
+  wrong number, from the state, and out of lives shows the solution, as before.
+- **One tip,** the first time Pencil goes on: "Pencil isn't checked."
+
 ##### Nine Lives: lives and hints
 
 *Added 2026-11-26; its three lives and three hints replaced 2026-11-30 by
@@ -195,7 +225,8 @@ quite" on a full grid with a mistake, and a hint that filled a cell and added 30
   is one round trip, typically 100 to 200 ms, before the red mark shows. The digit shows at once,
   then turns red or stays.
 - **A right number** stays and locks, like a given. It can't be cleared or changed.
-- **A wrong number** costs one life. *(Ruling: it stays, marked, until the player clears it.)* It
+- **A wrong number** costs one life. *(Ruling: it stays, marked, until the player clears it.
+  Replaced 2026-11-30: it leaves by itself, [pencil](#nine-lives-pencil) above.)* It
   isn't placed: the cell stays empty to the server, and the phone shows the digit in the cell, red,
   until the player enters another or erases it. That reads better than having it vanish: the player
   sees what they tried. Erasing it costs nothing. The same wrong digit again in the same cell costs another life, so the apps

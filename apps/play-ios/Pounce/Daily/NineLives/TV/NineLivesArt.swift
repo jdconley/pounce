@@ -21,6 +21,12 @@ enum NineLivesStyle {
     static let shown = Palette.violet.mix(with: .white, by: 0.62)
     /// A number on its way to the server: neutral, neither right nor wrong, until the answer lands.
     static let checking = Palette.night.mix(with: .white, by: 0.42)
+    /// Pencil: mint graphite on a dark dashed cell. No tile is this colour, and the strokes, the
+    /// dashes and the missing paw say it without colour. About 10:1 on its paper over any cushion.
+    static let pencil = Color(red: 0.604, green: 0.953, blue: 0.824)
+    static let pencilGrain = Color(red: 0.91, green: 1, blue: 0.97).opacity(0.55)
+    static let pencilButton = Palette.ink.mix(with: Palette.violet, by: 0.35)
+    static let pencilPaper = Palette.ink.opacity(0.72)
     /// A life: a bright cat head. A lost one is a dim ghost of it.
     static let life = Palette.magenta.mix(with: Palette.orange, by: 0.25)
     static let lifeLost = Palette.ink.opacity(0.5)

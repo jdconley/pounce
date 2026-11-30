@@ -154,6 +154,7 @@ final class AppModel {
         self.config = config
         self.settings = settings
         TilesMemory.opened(data.tiles)
+        NineLivesMemory.opened(data.nineLives)
         tableViews = TableViewChoices(data.tableViews)
         peopleStore = PeopleStore(file: data.people.file, loaded: data.people.value)
         tableCache = TableCache(file: data.cache.file, loaded: data.cache.value)
@@ -561,6 +562,7 @@ final class AppModel {
         await tutorialStore.flush()
         await tips.flushToDisk()
         await tableViews.flush()
+        await NineLivesMemory.pads.flush()
         await ratingStore.flush()
         await updates.flushToDisk()
         await funnel.flushFile()

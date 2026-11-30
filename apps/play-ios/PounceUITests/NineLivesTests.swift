@@ -66,11 +66,13 @@ final class NineLivesTests: XCTestCase {
 
     /// Plays `digit` in `cell` and waits for the server's verdict to show.
     private func enter(_ app: XCUIApplication, _ cell: Int, _ digit: Int, wrong: Bool, file: StaticString = #filePath, line: UInt = #line) {
+        let before = lives(app)
         el(app, "nine-lives-cell-\(cell)").tap()
         el(app, "nine-lives-key-\(digit)").tap()
         let shown = until(10) {
             let v = self.value(self.el(app, "nine-lives-cell-\(cell)")) ?? ""
-            return wrong ? v.hasSuffix("wrong") || v.hasSuffix("answer") : v == "\(digit)"
+            // A wrong number leaves by itself after 1.5 seconds: a look may come too late for it, not for its life.
+            return wrong ? v.hasSuffix("wrong") || v.hasSuffix("answer") || self.lives(app) != before : v == "\(digit)"
         }
         XCTAssertTrue(shown, "cell \(cell) never showed \(digit) as \(wrong ? "wrong" : "right")", file: file, line: line)
     }
@@ -101,12 +103,12 @@ final class NineLivesTests: XCTestCase {
         let bad = wrongDigit(first, afterHint, solution)
         enter(app, first, bad, wrong: true)
         XCTAssertTrue(until(5) { self.lives(app) == "7 of 9" }, "no life lost: \(lives(app) ?? "none")")
-        // Erase takes it out on the phone; the same wrong number again costs nothing more.
-        el(app, "nine-lives-erase").tap()
-        XCTAssertTrue(until(5) { self.value(self.el(app, "nine-lives-cell-\(first)")) == "Empty" }, "erase left the wrong number")
-        enter(app, first, bad, wrong: true)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertEqual(lives(app), "7 of 9", "the same wrong number cost a second life")
+        // It leaves by itself, and can't be sent again: its key is dimmed for that cell. No Erase.
+        XCTAssertTrue(until(5) { self.value(self.el(app, "nine-lives-cell-\(first)")) == "Empty" }, "the wrong number stayed")
+        XCTAssertFalse(el(app, "nine-lives-key-\(bad)").isEnabled, "a number already wrong there can be sent again")
+        XCTAssertFalse(el(app, "nine-lives-erase").exists, "Erase on a checked run")
+        el(app, "nine-lives-cell-\(open[1])").tap()
+        XCTAssertTrue(until(3) { self.el(app, "nine-lives-key-\(bad)").isEnabled }, "the key is dimmed for other cells too")
 
         // Everything else, right: the first cell's right digit replaces the wrong one. A right one locks.
         for (k, i) in open.enumerated() {
@@ -114,14 +116,49 @@ final class NineLivesTests: XCTestCase {
             el(app, "nine-lives-key-\(solution[i])").tap()
             if k == 0 {
                 XCTAssertTrue(until(5) { self.value(self.el(app, "nine-lives-cell-\(i)")) == "\(solution[i])" }, "no right digit")
-                el(app, "nine-lives-erase").tap()
-                XCTAssertEqual(value(el(app, "nine-lives-cell-\(i)")), "\(solution[i])", "a right digit was erased")
             }
         }
 
         XCTAssertTrue(el(app, "daily.end").waitForExistence(timeout: Live.t(15)), "the run never ended")
         XCTAssertEqual(el(app, "daily.end.headline").label, "Solved")
         XCTAssertTrue(el(app, "daily.end.share").exists, "no share")
+    }
+
+    /// Pencil: an idea tried, never sent or checked. Notes' place holds Clear while it is on; the
+    /// digits are kept through leaving and coming back; Pencil off, a number plays in their place.
+    func testPencilTestsAnIdea() throws {
+        let app = try launch()
+        let start = try cells(app).digits
+        let solution = try XCTUnwrap(GridSolver.solve(start))
+        let open = (0..<81).filter { start[$0] == 0 }
+        let pencil = el(app, "nine-lives-pencil")
+        let hint = el(app, "nine-lives-hint").frame
+        pencil.tap()
+        XCTAssertTrue(until(3) { self.value(pencil) == "On" }, "Pencil didn't go on")
+        XCTAssertTrue(el(app, "nine-lives-clear").exists && !el(app, "nine-lives-notes").exists, "no Clear in Notes' place")
+        XCTAssertFalse(el(app, "nine-lives-clear").isEnabled, "nothing to clear")
+        XCTAssertEqual(el(app, "nine-lives-hint").frame, hint, "Hint moved")
+        for cell in open.prefix(4) {
+            el(app, "nine-lives-cell-\(cell)").tap()
+            el(app, "nine-lives-key-\(solution[cell] % 9 + 1)").tap()
+        }
+        XCTAssertTrue(until(3) { self.value(self.el(app, "nine-lives-cell-\(open[3])")) == "Pencil \(solution[open[3]] % 9 + 1)" }, "not pencilled")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertEqual(lives(app), "9 of 9", "a pencilled digit was checked")
+        // Away and back: still there.
+        el(app, "daily.back").tap()
+        let card = el(app, "dish.card.nine-lives")
+        XCTAssertTrue(card.waitForExistence(timeout: Live.t(10)), "no Dish")
+        card.tap()
+        XCTAssertTrue(el(app, "nine-lives-cell-80").waitForExistence(timeout: Live.t(15)), "the puzzle didn't come back")
+        XCTAssertEqual(value(el(app, "nine-lives-cell-\(open[0])")), "Pencil \(solution[open[0]] % 9 + 1)", "the pencil went with the screen")
+        // Pencil is off again: a number plays in a pencilled cell.
+        enter(app, open[0], solution[open[0]], wrong: false)
+        XCTAssertEqual(lives(app), "9 of 9")
+        el(app, "nine-lives-pencil").tap()
+        el(app, "nine-lives-clear").tap()
+        XCTAssertTrue(until(3) { self.value(self.el(app, "nine-lives-cell-\(open[1])")) == "Empty" }, "Clear left a digit")
+        XCTAssertFalse(el(app, "nine-lives-clear").isEnabled)
     }
 
     /// Nine wrong numbers end the run: "Out of lives", the solution fills in, then the end screen.
@@ -400,6 +437,17 @@ final class NineLivesShotTests: XCTestCase {
         el(app, "nine-lives-key-\(wrong(free[0]))").tap()
         Thread.sleep(forTimeInterval: 1.5)
         save("\(prefix)-midway")
+        // Pencil on, with several digits beside the notes; then off, still there.
+        el(app, "nine-lives-pencil").tap()
+        for cell in [free[2], free[4], free[5], free[7], free[9]] {
+            el(app, "nine-lives-cell-\(cell)").tap()
+            el(app, "nine-lives-key-\(solution[cell])").tap()
+        }
+        Thread.sleep(forTimeInterval: 1.5)
+        save("\(prefix)-pencil")
+        el(app, "nine-lives-pencil").tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        save("\(prefix)-pencil-off")
         // Another hint and two misses: four lives. Three more misses: one, and no hint.
         el(app, "nine-lives-hint").tap()
         Thread.sleep(forTimeInterval: 1)

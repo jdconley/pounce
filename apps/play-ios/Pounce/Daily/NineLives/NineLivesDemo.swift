@@ -3,16 +3,16 @@ import PounceKit
 import SwiftUI
 
 /// Nine Lives on its own, in a few set states, for screenshots and for trying the game with no
-/// server. `-nine-lives-demo start|midway|wrong|four|spent|out|lives|clash|notquite|solved|watch|dish|dish-almost|dish-last`.
+/// server. `-nine-lives-demo start|midway|pencil|wrong|four|spent|out|lives|clash|notquite|solved|watch|dish|dish-almost|dish-last`.
 /// They play the nine rules, but `lives` (the older three lives and three hints, two of each left),
 /// and `clash` and `notquite`, which are the first rules' (no lives). `wrong`: lives lost, the wrong
-/// number still in its cell. `four`: four lives left. `spent`: one life, so no hint. `out`: out of
+/// number still in its cell. `pencil`: Pencil on, several digits pencilled beside notes. `four`: four lives left. `spent`: one life, so no hint. `out`: out of
 /// lives, the solution filled in. `dish` plays the Dish's own screen
 /// (`NineLivesDaily`) over a real `DailyRunSession`, refereed in the app by `NineLivesDemoServer`
 /// (`dish-almost`: two cells from done; `dish-last`: two lives left, so one hint).
 struct NineLivesDemoScreen: View {
     enum Preset: String {
-        case start, midway, wrong, four, spent, out, lives, clash, notquite, solved, watch, dish
+        case start, midway, pencil, wrong, four, spent, out, lives, clash, notquite, solved, watch, dish
         case dishAlmost = "dish-almost"
         case dishLast = "dish-last"
 
@@ -69,10 +69,18 @@ struct NineLivesDemoScreen: View {
                 m.toggleNotes()
             }
             if let sel = s.selected { m.tap(sel) }
-            // The wrong number shown in its cell: entered again, which costs nothing (it already cost its life).
+            // The wrong number shown in its cell.
             if let w = s.state.wrong.last, s.state.lives > 0, s.state.cells[w.i] == 0 {
                 m.tap(w.i)
-                m.press(w.d)
+                m.demoMiss(w.i, w.d)
+            }
+            if preset == .pencil {
+                let free = s.state.cells.indices.filter { s.state.cells[$0] == 0 && !s.notes.keys.contains($0) }
+                m.togglePencil()
+                for i in [1, 3, 4, 7, 9, 12].map({ free[$0] }) {
+                    m.tap(i)
+                    m.press(NineLivesLocalDriver.solution[i])
+                }
             }
             model = m
         }
@@ -99,7 +107,7 @@ struct NineLivesDemoScreen: View {
         case .start, .watch, .dish, .dishAlmost, .dishLast:
             selected = open.first
             if preset == .watch { fallthrough }
-        case .midway, .wrong, .four, .lives:
+        case .midway, .pencil, .wrong, .four, .lives:
             for i in open.prefix(open.count / 2) { cells[i] = solution[i] }
             hinted = [open[open.count / 2]]
             cells[hinted[0]] = solution[hinted[0]]
@@ -109,7 +117,7 @@ struct NineLivesDemoScreen: View {
             notes[free.dropFirst(3).first!] = [1, 4]
             selected = open[open.count / 3]
             if preset == .lives { rules = .lives; hintsLeft = 2; lives = 2 }
-            if preset != .midway {
+            if preset != .midway && preset != .pencil {
                 let w = Array(free)[6]
                 wrong = [NineLivesWrong(i: w, d: wrongDigit(w))]
                 if preset == .wrong || preset == .watch { lives = 7 }

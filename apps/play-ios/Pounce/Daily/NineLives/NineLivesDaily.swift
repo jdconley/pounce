@@ -24,7 +24,9 @@ struct NineLivesDaily: DailyGameView {
         self.session = session
         let driver = NineLivesSessionDriver(session: session)
         _driver = SwiftUI.State(initialValue: driver)
-        _model = SwiftUI.State(initialValue: NineLivesModel(board: NineLivesBoard(puzzle: puzzle, state: state), driver: driver))
+        _model = SwiftUI.State(initialValue: NineLivesModel(
+            board: NineLivesBoard(puzzle: puzzle, state: state), driver: driver, pad: NineLivesMemory.pads.pad(run: session.start.run),
+            keep: { NineLivesMemory.pads.keep($0, run: session.start.run) }))
     }
 
     var body: some View {

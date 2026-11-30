@@ -1,8 +1,9 @@
 import PounceKit
 import SwiftUI
 
-/// Nine Lives being played: the quilt, the status line, the number row, and Notes, Erase and
-/// Hint. The Daily Dish host draws everything else (the bar, the clock, give up, the end).
+/// Nine Lives being played: the quilt, the status line, the number row, and Notes, Pencil and
+/// Hint (Notes, Erase and Hint on the first rules). While Pencil is on, Clear is where Notes was, so a
+/// double tap never reaches Hint. The Daily Dish host draws everything else (the bar, the clock, give up, the end).
 ///
 /// The status line sits between the quilt and the keys, where the eye already is while playing:
 /// under the nine rules it holds the nine cat heads (under the older lives rules, three), and "Out of
@@ -11,6 +12,7 @@ import SwiftUI
 struct NineLivesPlayView: View {
     @Bindable var model: NineLivesModel
     @Environment(AppModel.self) private var app: AppModel?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { geo in
@@ -57,6 +59,13 @@ struct NineLivesPlayView: View {
             }
         }
         .sensoryFeedback(.success, trigger: model.isSolved) { _, solved in solved }
+        .onChange(of: model.pencilOn) { _, on in
+            if on { app?.tips.note(.pencilOn) }
+        }
+        .onChange(of: model.missWords) { _, words in
+            // It leaves the cell by itself, so VoiceOver hears it now.
+            if let words { UIAccessibility.post(notification: .announcement, argument: words) }
+        }
         .onChange(of: model.livesLostBump) { _, _ in
             Haptics.shared.nope()
             Sound.shared.play(ArtName.Sound.sfxNope)
@@ -133,14 +142,20 @@ struct NineLivesPlayView: View {
     }
 
     private func padKey(_ d: Int, size: CGFloat) -> some View {
-        let done = model.isDone(d)
+        let done = model.isDone(d) && model.mode == .play
+        let tried = model.wasTried(d)
         return Button {
             Haptics.shared.tick()
             Sound.shared.play(ArtName.Sound.sfxTick)
             model.press(d)
+            if model.pencilOn { app?.tips.used("nine-lives.pencil") }
         } label: {
             ZStack {
-                if model.notesOn {
+                if model.pencilOn {
+                    // Pencil: a digit drawn on dark dashed paper, no paw.
+                    PencilPaper(corner: size * 0.24, line: max(2, size * 0.055)).frame(width: size * 0.93, height: size * 0.93)
+                    PencilDigit(digit: d, size: size * 0.68)
+                } else if model.notesOn {
                     // Notes: a hollow paw, so it reads as a pencil mark.
                     PawShape().fill(Palette.ink.opacity(0.5))
                         .overlay(PawShape().stroke(Palette.yellow, lineWidth: 2.5))
@@ -154,12 +169,12 @@ struct NineLivesPlayView: View {
                     PawTile(digit: d, kind: .mine, size: size)
                 }
             }
-            .opacity(done ? 0.35 : 1)
+            .opacity(done || tried ? 0.35 : 1)
             .compositingGroup()
         }
         .buttonStyle(PressDown())
-        .disabled((done && !model.notesOn) || !model.live)
-        .accessibilityLabel(Text(verbatim: model.notesOn ? "Note \(d)" : "\(d)"))
+        .disabled(done || tried || !model.live)
+        .accessibilityLabel(Text(verbatim: model.pencilOn ? "Pencil \(d)" : model.notesOn ? "Note \(d)" : "\(d)"))
         .accessibilityIdentifier("nine-lives-key-\(d)")
     }
 
@@ -167,24 +182,58 @@ struct NineLivesPlayView: View {
         let w = stacked ? width : (width - 20) / 3
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 10))
         return layout {
-            PillButton(
-                icon: nil, color: model.notesOn ? Palette.yellow : Palette.teal, size: size, width: w,
-                title: model.notesOn ? "Notes on" : "Notes", accessibilityLabel: "Notes"
-            ) { model.toggleNotes() }
-            .disabled(!model.live)
-            .accessibilityValue(Text(model.notesOn ? "On" : "Off"))
-            .accessibilityIdentifier("nine-lives-notes")
-            PillButton(icon: nil, color: Palette.orange, size: size, width: w, title: "Erase", accessibilityLabel: "Erase") {
-                model.erase()
+            if model.pencilOn {
+                PillButton(icon: nil, color: Palette.violet, size: size, width: w, title: "Clear", accessibilityLabel: "Clear pencil") {
+                    model.clearPencil(animated: !reduceMotion)
+                }
+                .disabled(!model.live || !model.anyPencil)
+                .compositingGroup()
+                .opacity(model.anyPencil ? 1 : 0.4)
+                .accessibilityIdentifier("nine-lives-clear")
+            } else {
+                notesButton(width: w, size: size)
             }
-            .disabled(!model.live)
-            .accessibilityIdentifier("nine-lives-erase")
+            if model.hasPencil {
+                PillButton(icon: nil, color: model.pencilOn ? NineLivesStyle.pencilButton : Palette.orange, size: size, width: w, title: "Pencil", accessibilityLabel: "Pencil") {
+                    model.togglePencil()
+                }
+                .overlay {
+                    // On: dark, with the pencil's dashed edge, as its cells and keys.
+                    if model.pencilOn {
+                        Capsule()
+                            .strokeBorder(NineLivesStyle.pencil, style: StrokeStyle(lineWidth: 3, dash: [9, 6]))
+                            .padding(4)
+                            .padding(.bottom, 6)
+                            .allowsHitTesting(false)
+                    }
+                }
+                .disabled(!model.live)
+                .accessibilityValue(Text(model.pencilOn ? "On" : "Off"))
+                .accessibilityIdentifier("nine-lives-pencil")
+                .tipTarget("nine-lives-pencil")
+            } else {
+                PillButton(icon: nil, color: Palette.orange, size: size, width: w, title: "Erase", accessibilityLabel: "Erase") {
+                    model.erase()
+                }
+                .disabled(!model.live)
+                .accessibilityIdentifier("nine-lives-erase")
+            }
             hintButton(width: w, size: size)
         }
         .frame(width: width)
         // Faded as one layer when play has stopped.
         .compositingGroup()
         .opacity(model.live ? 1 : 0.45)
+    }
+
+    private func notesButton(width w: CGFloat, size: PillSize) -> some View {
+        PillButton(
+            icon: nil, color: model.notesOn ? Palette.yellow : Palette.teal, size: size, width: w,
+            title: model.notesOn ? "Notes on" : "Notes", accessibilityLabel: "Notes"
+        ) { model.toggleNotes() }
+        .disabled(!model.live)
+        .accessibilityValue(Text(model.notesOn ? "On" : "Off"))
+        .accessibilityIdentifier("nine-lives-notes")
     }
 
     /// Hint, with the cat head it costs (nine), or the hints left on a badge (lives). On the last
