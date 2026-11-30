@@ -73,6 +73,10 @@
     --nl-life: 46px;
   }
 
+  .nl-has-lives .nl-lives-nine {
+    --nl-life: min(46px, var(--nl-w) / 10.6);
+  }
+
   .nl-tools .nl-hints-left {
     top: -12px;
     right: -4px;
@@ -93,7 +97,8 @@
   }
 
   .nl-side {
-    width: min(340px, 100cqw - min(100cqh - 40px, 60cqw) - 76px);
+    --nl-side: min(340px, 100cqw - min(100cqh - 40px, 60cqw) - 76px);
+    width: var(--nl-side);
   }
 
   .nl-status {
@@ -103,6 +108,12 @@
 
   .nl-has-lives .nl-lives {
     --nl-life: 58px;
+  }
+
+  /* Nine in a row over the keys' three columns: a three of heads to each. */
+  .nl-has-lives .nl-lives-nine {
+    --nl-life: calc(var(--nl-side) / 10.6);
+    margin-bottom: 10px;
   }
 
   .nl-keys {
@@ -339,6 +350,17 @@ span.nl-cell {
   transition: opacity 200ms var(--ease-out);
 }
 
+/* Nine lives: a row as wide as the board, at most, in threes. Nine heads, six gaps inside the
+   threes and two between them are 10.5 heads wide. */
+.nl-lives-nine {
+  --nl-life: min(36px, var(--nl-w) / 10.6);
+  gap: calc(var(--nl-life) * 0.11);
+}
+
+.nl-lives-nine > .nl-life:nth-child(3n + 1):not(:first-child) {
+  margin-left: calc(var(--nl-life) * 0.33);
+}
+
 .nl-saying .nl-lives {
   opacity: 0;
 }
@@ -364,24 +386,19 @@ span.nl-cell {
   stroke: var(--ink);
   stroke-width: 5;
   stroke-linejoin: round;
-  transform: translateY(2.5px);
 }
 
-.nl-cat-eyes {
+.nl-cat-eye {
   fill: var(--ink);
 }
 
 /* A lost life: the head's ghost, where it was. */
-.nl-lost .nl-cat-rim {
-  fill: none;
+.nl-cat-ghost {
+  fill: rgba(27, 11, 58, 0.45);
   stroke: rgba(255, 255, 255, 0.42);
   stroke-width: 2.5;
+  stroke-linejoin: round;
   stroke-dasharray: 4 3.4;
-  transform: none;
-}
-
-.nl-lost .nl-cat-face {
-  fill: rgba(27, 11, 58, 0.45);
 }
 
 /* The life that just went: the full head jumps up and away, once. */
@@ -401,7 +418,15 @@ span.nl-cell {
   100% { opacity: 0; transform: translateY(-120%) scale(0.6) rotate(18deg); }
 }
 
-/* Hints left, on the Hint button: a badge on its corner. Spent: the button and badge rest. */
+/* What a hint costs, on its button: a cat's head beside the word. */
+.btn.nl-hint .nl-cost {
+  position: static;
+  flex: none;
+  width: 1.2em;
+  height: calc(1.2em * 40 / 42);
+}
+
+/* Hints left (the lives rules), on the Hint button: a badge on its corner. Spent: the button and badge rest. */
 .btn.nl-hint {
   position: relative;
   overflow: visible;
@@ -502,6 +527,88 @@ span.nl-cell {
   text-shadow: none;
 }
 
+/* Pencil: the player's own digits, drawn by hand in graphite strokes on a dark dashed cell, with no
+   paw. Mint is no tile's colour; the strokes, the dashes and the missing tile say it without colour. */
+.nl-play {
+  --nl-pencil: #9af3d2;
+}
+
+.nl-pencil-digit {
+  display: block;
+  width: 78%;
+  height: 78%;
+  overflow: visible;
+}
+
+.nl-pencil-line,
+.nl-pencil-grain {
+  fill: none;
+  stroke: var(--nl-pencil);
+  stroke-width: 13;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* A second, lighter pass beside the first: the pencil's grain. */
+.nl-pencil-grain {
+  stroke-width: 4;
+  stroke: #e9fff7;
+  opacity: 0.55;
+  translate: 2.5px -2.5px;
+}
+
+.nl-cell.nl-pencilled::before,
+.nl-cell.nl-pencilled.nl-lit::before {
+  background: rgba(27, 11, 58, 0.72);
+  border: max(1.5px, 0.35cqw) dashed var(--nl-pencil);
+}
+
+.nl-pencilling .nl-cell.nl-pencilled.nl-selected::before {
+  border-color: transparent;
+}
+
+.nl-pencil-key {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px dashed var(--nl-pencil);
+  border-radius: 26%;
+  background: rgba(27, 11, 58, 0.72);
+}
+
+.nl-key:active:not(:disabled) .nl-pencil-key {
+  transform: scale(0.9);
+}
+
+/* The selected cell's ring while pencilling: dashed, in the pencil's colour. */
+.nl-pencilling .nl-cell.nl-selected::after {
+  border-style: dashed;
+  border-color: var(--nl-pencil);
+}
+
+.btn.nl-pencil-active {
+  background: rgb(52, 24, 104);
+  border-style: dashed;
+  border-color: var(--nl-pencil);
+  box-shadow: 0 0 0 2px var(--ink), 0 5px 0 2px var(--ink);
+  color: var(--nl-pencil);
+}
+
+/* A wrong number shakes, shows for 1.5 s, and leaves. The animation's end takes it off the board
+   (the grid's `onAnimationEnd`), so with reduced motion there is one that changes nothing. */
+.nl-tile-wrap.nl-leaving {
+  animation: nl-wiggle 420ms var(--ease-out), nl-leave 250ms linear 1250ms forwards;
+}
+
+@keyframes nl-leave {
+  to { opacity: 0; }
+}
+
+@keyframes nl-leave-still {
+  to { opacity: 1; }
+}
+
 .btn.nl-notes-active {
   background: linear-gradient(180deg, #ffe679, #ffd21f);
 }
@@ -558,6 +665,20 @@ span.nl-cell {
   --nl-life: calc(var(--nl-s) * 10);
 }
 
+/* Nine heads: a row over the line in a tall box, three threes in a wide one. */
+.nl-watch-nine .nl-watch-in {
+  --nl-q: min(100cqw, (100cqh - var(--nl-s) * 20) / 1.014);
+}
+
+.nl-watch-nine .nl-watch-panel {
+  flex-direction: column;
+  gap: calc(var(--nl-s) * 1.5);
+}
+
+.nl-watch-nine .nl-watch-panel .nl-lives-nine {
+  --nl-life: calc(var(--nl-s) * 9.2);
+}
+
 .nl-watch-line {
   margin: 0;
   font: 900 calc(var(--nl-s) * 5.5) / 1.1 var(--round);
@@ -583,6 +704,25 @@ span.nl-cell {
     align-items: flex-start;
     width: calc(var(--nl-s) * 38);
     margin-left: calc(var(--nl-s) * 5);
+  }
+
+  .nl-watch-nine .nl-watch-in {
+    --nl-q: min(100cqh / 1.014, 100cqw - var(--nl-s) * 86);
+  }
+
+  .nl-watch-nine .nl-watch-panel {
+    gap: calc(var(--nl-s) * 4);
+  }
+
+  .nl-watch-nine .nl-watch-panel .nl-lives-nine {
+    --nl-life: calc(var(--nl-s) * 10);
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: calc(var(--nl-life) * 0.22);
+  }
+
+  .nl-watch-nine .nl-lives-nine > .nl-life:nth-child(3n + 1):not(:first-child) {
+    margin-left: 0;
   }
 }
 
@@ -651,5 +791,10 @@ span.nl-cell {
 
   .nl-life-pop {
     opacity: 0;
+  }
+
+  /* A timer made of an animation keeps its time (styles.css cuts every other to 1 ms). */
+  .nl-tile-wrap.nl-leaving {
+    animation: nl-leave-still 1500ms linear !important;
   }
 }

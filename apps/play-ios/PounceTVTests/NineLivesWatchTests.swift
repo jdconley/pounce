@@ -73,6 +73,26 @@ struct NineLivesWatchTests {
         #expect(ended.cols.upperBound <= margin + width && ended.rows.upperBound <= margin + height && ended.cols.lowerBound >= margin - 1)
     }
 
+    /// Under the nine rules: the same, at nine, four and one left, and out.
+    @Test(arguments: [(1792, 848), (848, 1792), (1200, 1200)], [9, 4, 1, 0])
+    func theQuiltAndNineLivesFitTheirBox(box: (Int, Int), lives: Int) throws {
+        let (width, height) = box
+        let margin = 100
+        let open = (0..<81).filter { Self.half[$0] == 0 }
+        let wrong = open.prefix(9 - lives).map { NineLivesWrong(i: $0, d: Self.solution[$0] % 9 + 1) }
+        let state = NineLivesState(
+            cells: Self.half, hinted: [], rules: .nine, lives: lives, wrong: wrong, solution: lives == 0 ? Self.solution : nil)
+        let ink = try #require(Self.inked(try Self.render(state, width: width, height: height, margin: margin)))
+        #expect(ink.rows.lowerBound >= margin - 1, "drawn above the box")
+        #expect(ink.rows.upperBound <= margin + height, "drawn below the box: rows \(ink.rows)")
+        #expect(ink.cols.lowerBound >= margin - 1, "drawn left of the box")
+        #expect(ink.cols.upperBound <= margin + width, "drawn right of the box")
+        let wide = width * 10 >= height * 14
+        let room = wide ? height : min(width, Int(CGFloat(height) - NineLivesWatch.panelTall - NineLivesWatch.gap))
+        let quilt = wide ? ink.rows.count : ink.cols.count
+        #expect(quilt >= room * 95 / 100, "the watch is \(ink.cols.count) by \(ink.rows.count) in \(width) by \(height)")
+    }
+
     /// The counters' marks: each empty cell's last wrong number, and the solution once out.
     @Test func theWatchShowsWrongNumbersAndTheSolution() {
         let open = (0..<81).filter { Self.half[$0] == 0 }
@@ -85,6 +105,7 @@ struct NineLivesWatchTests {
         marks = NineLivesWatch.marks(NineLivesBoard(puzzle: NineLivesPuzzle(givens: Self.givens), state: state))
         #expect(marks.solution == Self.solution)
         #expect(NineLivesWatch.hintsWords(2) == "2 hints left" && NineLivesWatch.hintsWords(1) == "1 hint left" && NineLivesWatch.hintsWords(0) == "No hints left")
+        #expect(NineLivesWatch.livesWords(9) == "9 lives left" && NineLivesWatch.livesWords(1) == "1 life left")
         // The first rules: no counters, no marks.
         let first = NineLivesWatch.marks(NineLivesBoard(puzzle: NineLivesPuzzle(givens: Self.givens), state: NineLivesState(cells: Self.half, hinted: [])))
         #expect(first.wrong.isEmpty && first.solution == nil)
@@ -128,7 +149,12 @@ struct NineLivesWatchTests {
             ("out", NineLivesState(cells: cells, hinted: [open[9]], rules: .lives, lives: 0, hintsLeft: 0,
                                    wrong: wrong + [NineLivesWrong(i: open[7], d: 1)], solution: Self.solution)),
         ]
-        for (name, state) in states {
+        let nines = [9, 4, 1].map { lives in
+            ("nine-\(lives)", NineLivesState(
+                cells: cells, hinted: [open[9]], rules: .nine, lives: lives,
+                wrong: lives == 9 ? [] : open.prefix(8 - lives).map { NineLivesWrong(i: $0, d: Self.solution[$0] % 9 + 1) }))
+        }
+        for (name, state) in states + nines {
             let stage = ZStack {
                 Palette.night
                 RoundedRectangle(cornerRadius: 0).strokeBorder(Color.white.opacity(0.4), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))

@@ -5,19 +5,21 @@
  * host, Dish, run session or store.
  *
  * It fills the box it is given (the TV's stage, 1792 by 848 at 1080p) and draws the quilt square,
- * as large as the box's shorter side, centred. A run on the lives rules also shows its lives and
- * hints left, in a column beside the quilt (or a row under it, in a tall box), and each wrong
+ * as large as the box's shorter side, centred. A run on the nine rules also shows its lives left
+ * (nine heads and the number), and one on the lives rules its lives and hints left, in a column beside the quilt (or a row under it, in a tall box), and each wrong
  * number in its cell, red, as the phone does; out of lives, the solution fills in.
  */
 import { Lives, NineLivesGrid, PawDefs } from "./grid";
-import { hasLives, isSolved, start, type BoardState, type Puzzle } from "./model";
+import { hasLives, hintCostsLife, isSolved, LIVES, start, type BoardState, type Puzzle } from "./model";
 
 export function NineLivesWatch(props: { puzzle: Puzzle; state: BoardState }) {
-  const view = { ...start(props.puzzle, props.state), selected: null };
+  const view = { ...start(props.puzzle, props.state, true), selected: null };
   const lives = hasLives(view);
-  const hints = view.hintsLeft ?? 0;
+  const nine = hintCostsLife(view);
+  const left = nine ? view.lives! : (view.hintsLeft ?? 0);
+  const things = nine ? ["life", "lives"] : ["hint", "hints"];
   return (
-    <div class={`nl-watch${lives ? " nl-watch-lives" : ""}`}>
+    <div class={`nl-watch${lives ? " nl-watch-lives" : ""}${nine ? " nl-watch-nine" : ""}`}>
       <PawDefs />
       <div class="nl-watch-in">
         <div class="nl-watch-quilt">
@@ -25,8 +27,8 @@ export function NineLivesWatch(props: { puzzle: Puzzle; state: BoardState }) {
         </div>
         {lives ? (
           <div class="nl-watch-panel">
-            <Lives lives={view.lives!} />
-            <p class="nl-watch-line outlined">{view.solution ? "Out of lives" : hints === 1 ? "1 hint left" : `${hints} hints left`}</p>
+            <Lives lives={view.lives!} of={LIVES[view.rules]} />
+            <p class="nl-watch-line outlined">{view.solution ? "Out of lives" : `${left} ${things[left === 1 ? 0 : 1]} left`}</p>
           </div>
         ) : null}
       </div>

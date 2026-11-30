@@ -62,8 +62,8 @@ export class DailyRun extends DurableObject<Env> {
 
   /**
    * Starts the run, or returns it as it stands: one run per player, game and date. `rules`: what
-   * the start asked for. The first start sets the run's rules; a later one that doesn't ask for
-   * them (an app from before them) puts an open run back on the game's first rules (`restart`).
+   * the start asked for. The first start sets the run's rules; a later one from an app that can't
+   * play them puts an open run back on the game's first rules (`restart`).
    */
   async start(a: { id: string; playerId: string; game: DailyGameId; date: Day; zone: string; now: number; rules?: string }): Promise<StartView> {
     if (this.stored && this.stored.run.playerId === a.playerId) {

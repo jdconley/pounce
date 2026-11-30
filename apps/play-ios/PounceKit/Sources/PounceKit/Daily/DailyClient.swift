@@ -9,7 +9,7 @@ import Foundation
 /// The daily routes. A 404 from `start` or `board` means the server has the Dish off: hide it.
 public protocol DailyService: Sendable {
     func start(game: String, person: String?) async throws -> DailyStart
-    /// The same, asking for a game's `rules` at the run's first start (`{ "rules": "lives" }`).
+    /// The same, asking for a game's `rules` at the run's first start (`{ "rules": "nine" }`).
     /// A service that knows one set of rules leaves it to the default, which ignores them.
     func start(game: String, person: String?, rules: String?) async throws -> DailyStart
     func moves(run: String, body: DailyMovesBody, person: String?) async throws -> DailyMovesAnswer
@@ -54,7 +54,7 @@ extension APIClient: DailyService {
     }
 
     /// Asks for the rules this app plays (`DailyGameInfo.rules`) even when the caller doesn't say:
-    /// a Nine Lives start without them puts an open lives run back on the first rules for good.
+    /// a Nine Lives start without them puts an open nine or lives run back on the first rules.
     public func start(game: String, person: String?) async throws -> DailyStart {
         try await start(game: game, person: person, rules: DailyCatalog.info(game)?.rules)
     }

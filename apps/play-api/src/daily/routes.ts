@@ -91,7 +91,7 @@ export async function startRun(env: Env, deviceId: string, playerId: string, gam
 const RULES = /^[a-z]{1,20}$/;
 
 /**
- * The rules a start asks for: `{ "rules": "lives" }`, or nothing. No body, or one that isn't
+ * The rules a start asks for: `{ "rules": "nine" }`, or nothing. No body, or one that isn't
  * that (an old app sends none), starts on the game's first rules; the start isn't refused for it.
  */
 async function rulesAsked(request: Request): Promise<string | undefined> {

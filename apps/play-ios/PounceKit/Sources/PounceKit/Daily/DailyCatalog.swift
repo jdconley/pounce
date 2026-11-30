@@ -22,7 +22,7 @@ public struct DailyGameInfo: Sendable, Hashable, Identifiable {
     public let tries: Int?
     /// The game's color on the Dish and its share card, from Pounce's palette (0xRRGGBB).
     public let tint: UInt32
-    /// The rules this app plays, asked for at start (`{ "rules": ... }`): Nine Lives' `"lives"`.
+    /// The rules this app plays, asked for at start (`{ "rules": ... }`): Nine Lives' `"nine"`.
     /// Nil: the game has one set of rules, and the start has no body.
     public let rules: String?
     /// What a `missed` run is called: "Missed", or Nine Lives' "Out of lives" (Sniff says "X of 6").
@@ -101,7 +101,7 @@ public struct DailyGameInfo: Sendable, Hashable, Identifiable {
 /// one line per game) and the server lists it.
 public enum DailyCatalog {
     public static let sniff = DailyGameInfo(id: "sniff", title: "Sniff", scoring: .guesses, hints: false, tries: 6, tint: 0xFF2E9A)
-    public static let nineLives = DailyGameInfo(id: "nine-lives", title: "Nine Lives", scoring: .time, hints: true, tint: 0x2EB8FF, rules: "lives", missed: "Out of lives")
+    public static let nineLives = DailyGameInfo(id: "nine-lives", title: "Nine Lives", scoring: .time, hints: true, tint: 0x2EB8FF, rules: "nine", missed: "Out of lives")
     public static let catNap = DailyGameInfo(id: "cat-nap", title: "Cat Nap", scoring: .time, hints: true, tint: 0x00D1C1)
     public static let boxFort = DailyGameInfo(id: "box-fort", title: "Box Fort", scoring: .points, hints: false, tint: 0xFF8A00)
     /// The server's test game (`DAILY_TEST=on`): count to 3 + level. Debug builds only play it.

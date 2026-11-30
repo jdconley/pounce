@@ -668,6 +668,51 @@ describe("Nine Lives' lives, through the routes (spec, \"Nine Lives: lives and h
     expect(Object.keys((await nine(mf, device, person, { rules: "lives" })).state).sort()).toEqual(["cells", "hinted"]);
   }, 30_000);
 
+  test("a start that asks for nine gets nine lives: a hint costs one and never the last, and the ninth miss ends it", async () => {
+    const mf = await start();
+    const { device, person } = await someone(mf);
+    const s = await nine(mf, device, person, { rules: "nine" });
+    expect(s.state).toMatchObject({ rules: "nine", lives: 9, hintsLeft: 8, wrong: [] });
+    expect(s.hintMs).toBe(0);
+    const ask = async (hints: number) =>
+      (await (await call(mf, device, "POST", `/v1/daily/runs/${s.run}/hint?person=${person.id}`, { hints })).json()) as { ok: boolean; error?: string; reveals?: { lives: number }[] };
+    const solution = await solutionOf(mf, s.date);
+    const filled = new Set<number>();
+    for (let k = 0; k < 3; k++) {
+      const a = await ask(k);
+      expect(a).toMatchObject({ ok: true, reveals: [{ lives: 8 - k }] });
+      filled.add((a.reveals![0] as unknown as { i: number }).i);
+    }
+    const cell = s.puzzle.givens.findIndex((d, i) => d === 0 && !filled.has(i));
+    const wrong = { k: "set", i: cell, d: (solution[cell]! % 9) + 1 };
+    expect(await (await send(mf, device, person, s.run, { from: 0, moves: [wrong, wrong, wrong, wrong, wrong] })).json()).toMatchObject({ ok: true, result: null });
+    // One life: no hint takes it. Today's app opening the run again finds it as it was.
+    expect(await ask(3)).toMatchObject({ ok: false, error: "illegal" });
+    expect((await nine(mf, device, person, { rules: "nine" })).state).toMatchObject({ rules: "nine", lives: 1, hintsLeft: 0 });
+    const end = (await (await send(mf, device, person, s.run, { from: 5, moves: [wrong] })).json()) as { reveals: unknown[] };
+    expect(end).toMatchObject({ ok: true, reveals: [{ k: "wrong", lives: 0, solution }], result: { outcome: "missed", hints: 3 } });
+  }, 30_000);
+
+  test("every mix of apps on one run: an older app's start moves it to rules that app plays; a newer app's start plays the run's own", async () => {
+    const mf = await start();
+    const open = async (first: unknown, then: unknown) => {
+      const { device, person } = await someone(mf);
+      const s = await nine(mf, device, person, first);
+      const t = await nine(mf, device, person, then);
+      expect(t.run).toBe(s.run);
+      return t.state.rules ?? "first";
+    };
+    const [none, lives, niner] = [undefined, { rules: "lives" }, { rules: "nine" }];
+    expect(await open(niner, niner)).toBe("nine");
+    expect(await open(niner, lives)).toBe("first");
+    expect(await open(niner, none)).toBe("first");
+    expect(await open(lives, niner)).toBe("lives");
+    expect(await open(lives, lives)).toBe("lives");
+    expect(await open(lives, none)).toBe("first");
+    expect(await open(none, niner)).toBe("first");
+    expect(await open(none, lives)).toBe("first");
+  }, 60_000);
+
   test("a start that doesn't ask (every app before lives) plays the first rules, and the body never breaks a start", async () => {
     const mf = await start();
     for (const body of [undefined, {}, { rules: 3 }, { rules: "LIVES!" }, "not an object"]) {

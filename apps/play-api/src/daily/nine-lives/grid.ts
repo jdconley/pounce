@@ -12,15 +12,16 @@ export type Cells = number[];
 
 export type NineLivesMove = { k: "set"; i: number; d: number } | { k: "clear"; i: number };
 
-/** A wrong number entered under the `"lives"` rules: it cost a life and never reached the board. */
+/** A wrong number entered under the `"lives"` or `"nine"` rules: it cost a life and never reached the board. */
 export type Wrong = { i: number; d: number };
 
 /**
  * The run's board: every cell (givens included), and the cells a hint filled, ascending. Under the
  * `"lives"` rules (spec, "Nine Lives: lives and hints") also the lives left and every wrong
- * number entered; a run on the first rules has neither.
+ * number entered; a run on the first rules has neither. Under the `"nine"` rules the same, named
+ * by `rules`.
  */
-export type NineLivesState = { cells: Cells; hinted: number[]; lives?: number; wrong?: Wrong[]; freeHints?: number };
+export type NineLivesState = { cells: Cells; hinted: number[]; rules?: "nine"; lives?: number; wrong?: Wrong[]; freeHints?: number };
 
 const range9 = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 

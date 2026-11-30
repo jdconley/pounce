@@ -39,7 +39,7 @@ test("on slow 4G a number shows at once as checking, then turns red; offline it 
   await page.screenshot({ path: info.outputPath("nine-lives-slow-checking.png") });
   await expect(cell(page, a)).toHaveAttribute("aria-label", /, wrong$/);
   const answeredMs = Date.now() - t0;
-  await expect(lives(page)).toHaveAccessibleName("2 lives left");
+  await expect(lives(page)).toHaveAccessibleName("8 lives left");
   await page.waitForTimeout(500);
   await page.screenshot({ path: info.outputPath("nine-lives-slow-wrong.png") });
   console.log(`slow 4g: checking after ${shownMs} ms, wrong after ${answeredMs} ms`);

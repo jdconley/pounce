@@ -134,20 +134,81 @@ a placeholder too.)*
 - **Controls.**
   - Tap a cell, then a number.
   - Notes (pencil marks) live on the client only. They never cost a life.
-- **Three lives and three hints** (the family's request, via JD, 2026-11-26: "get rid of the hint
-  penalty and give us 3 lives ... and you can also get 3 hints. separate helps."). See
-  [Nine Lives: lives and hints](#nine-lives-lives-and-hints) below for the whole rule, the
+- **Nine lives; a miss or a hint costs one** (JD, 2026-11-30). See
+  [Nine Lives: nine lives](#nine-lives-nine-lives) below. Between 2026-11-26 and then, three lives
+  and three separate hints (the family's request, via JD: "get rid of the hint penalty and give us
+  3 lives ... and you can also get 3 hints. separate helps."): see
+  [Nine Lives: lives and hints](#nine-lives-lives-and-hints) for how numbers are checked, the
   rulings and how older apps keep their rules.
-- **Finish.** The run ends solved when every cell holds its answer, or missed on the third wrong
-  number ("Out of lives").
+- **Finish.** The run ends solved when every cell holds its answer, or missed when the last life
+  goes ("Out of lives").
 - **Score:** the active time (§3, "The clock"). Hints cost no time.
 - **Give up** ends the run, unsolved.
 
+##### Nine Lives: nine lives
+
+*Added 2026-11-30. JD: "can we just change this game. it's called 9 lives. let's just give people 9
+lives. either a miss or a hint dips into a life. and then you can adjust marketing accordingly".
+This replaces the three lives and three separate hints below; everything else there stands.*
+
+- **Nine lives.** A wrong number costs one. A hint costs one. Nothing else about checking changes:
+  a right number locks, a wrong one is marked and not placed, the server checks, a hint costs no
+  time, and notes never cost anything.
+- **A hint never takes the last life.** *(Ruling.)* It would end the run. With one life left the
+  server refuses a hint (`illegal`) and the Hint button is disabled. So there is no separate count
+  of hints: what is left is the lives but one.
+- **The ninth life** can go only to a wrong number. It ends the run `missed`, with the solution, as
+  the third did. How a failed run counts (below), streaks, stats, the board (by time) and the
+  Dish's points don't change. Neither does the hinted mark, or which cell a hint fills.
+- **On screen.** Nine cat heads, in threes; a spent one is clearly a ghost. The Hint button carries
+  a small cat head instead of a count. A hint that costs a life shows it as a miss does: the head
+  pops off and the row shakes. One tip replaces the two: "A miss or a hint costs a life." A TV
+  shows the nine.
+- **Older apps keep their rules.** The start that asks is `{ "rules": "nine" }`. Apps that ask for
+  `"lives"` (TestFlight builds from 2026-11-26) keep three lives and three free hints, and apps
+  that ask for nothing (1.2 and before) the first rules. The rule that an old app is never held to
+  rules it can't show now covers nine too: a start asking for `"lives"` or nothing on an open nine
+  run puts it back on the first rules for good. *(Ruling: not to three lives, which could leave a
+  player with fewer than they had and end the run early; the first rules can't fail, and every app
+  draws them. Hints already paid for with lives add no time.)* A start asking for nine on an open
+  run begun under older rules plays that run's rules, so today's apps draw all three.
+
+##### Nine Lives: pencil
+
+*Added 2026-11-30. JD: "why is there an erase button now. wrong moves are immediately invalidated
+and you lose a life. maybe instead we can add a 'pencil' mode where moves are not validated for
+someone testing an idea? make it rendered clearly differently". On runs whose numbers are checked
+(nine and lives). First-rules runs keep Notes, Erase and Hint: their cells can be changed.*
+
+- **No Erase.** The buttons are Notes, Pencil and Hint, in the same places on every screen.
+- **Pencil is a mode, like Notes.** Turning one on turns the other off. While it is on a number key
+  writes a full-size pencilled digit in the selected open cell. The same digit again takes it out;
+  another replaces it. It is the client's own: never sent, never checked, never a life, never
+  progress, never marked as a clash, never on a TV.
+- **Kept like notes.** Notes and pencilled digits stay on this device, through leaving and
+  resuming. *(Ruling: until now notes went when the puzzle's screen did, so both are kept now, by
+  run, for the last eight runs on the device.)* A pencilled digit goes when its cell is answered,
+  and all of them when the run ends. Notes under one are hidden and come back.
+- **Undoing the idea.** While Pencil is on, Clear is where Notes was. It wipes every pencilled
+  digit, with no question, and is disabled when there are none. It is never in Hint's place, so a
+  double tap can't cost a life.
+- **With Pencil off,** a number in a pencilled cell plays as usual (checked, may cost a life) and
+  takes the pencil's place.
+- **Clearly different.** A pencilled digit is drawn by hand in mint strokes on a dark cell with a
+  dashed edge and no paw tile. While Pencil is on, the keys, the selection ring and the Pencil
+  button take the same look.
+- **A wrong number leaves by itself.** It shows red with its shake, and about 1.5 seconds later it
+  fades (with Reduce Motion it just goes). With that cell selected, digits already wrong there are
+  dimmed keys: they can't be sent again. Resuming shows none. A TV still shows each open cell's last
+  wrong number, from the state, and out of lives shows the solution, as before.
+- **One tip,** the first time Pencil goes on: "Pencil isn't checked."
+
 ##### Nine Lives: lives and hints
 
-*Added 2026-11-26. This replaces the first rules: no check against the solution, a clash shown
-only against the visible rule, "Not quite" on a full grid with a mistake, and a hint that filled a
-cell and added 30 seconds.*
+*Added 2026-11-26; its three lives and three hints replaced 2026-11-30 by
+[nine lives](#nine-lives-nine-lives), and still played by runs an older app starts. This replaces
+the first rules: no check against the solution, a clash shown only against the visible rule, "Not
+quite" on a full grid with a mistake, and a hint that filled a cell and added 30 seconds.*
 
 - **What "wrong" means.** The first rules had no "wrong": the server never compared a cell with
   the solution, the board showed only clashes (a digit repeated in a row, column or box), and a full
@@ -164,7 +225,8 @@ cell and added 30 seconds.*
   is one round trip, typically 100 to 200 ms, before the red mark shows. The digit shows at once,
   then turns red or stays.
 - **A right number** stays and locks, like a given. It can't be cleared or changed.
-- **A wrong number** costs one life. *(Ruling: it stays, marked, until the player clears it.)* It
+- **A wrong number** costs one life. *(Ruling: it stays, marked, until the player clears it.
+  Replaced 2026-11-30: it leaves by itself, [pencil](#nine-lives-pencil) above.)* It
   isn't placed: the cell stays empty to the server, and the phone shows the digit in the cell, red,
   until the player enters another or erases it. That reads better than having it vanish: the player
   sees what they tried. Erasing it costs nothing. The same wrong digit again in the same cell costs another life, so the apps

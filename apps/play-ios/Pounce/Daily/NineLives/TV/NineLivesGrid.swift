@@ -7,6 +7,10 @@ struct NineLivesMarks: Equatable {
     var selected: Int?
     /// Pencil marks per cell, the play view's own (never sent).
     var notes: [Set<Int>] = []
+    /// Pencilled digits per cell, the play view's own (never sent, never on a TV).
+    var pencil: [Int: Int] = [:]
+    /// Pencil is on: the selection takes its look.
+    var pencilling = false
     /// Bumped on each placement, so that tile pops.
     var placed: (cell: Int, count: Int)?
     /// Bumped when a move makes a clash, so the clashing tiles wiggle.
@@ -25,7 +29,7 @@ struct NineLivesMarks: Equatable {
     var solution: [Int]?
 
     static func == (a: Self, b: Self) -> Bool {
-        a.selected == b.selected && a.notes == b.notes && a.placed?.cell == b.placed?.cell
+        a.selected == b.selected && a.notes == b.notes && a.pencil == b.pencil && a.pencilling == b.pencilling && a.placed?.cell == b.placed?.cell
             && a.placed?.count == b.placed?.count && a.clashBump == b.clashBump && a.solved == b.solved
             && a.wrong == b.wrong && a.wrongBump == b.wrongBump && a.wrongCell == b.wrongCell && a.pending == b.pending
             && a.solution == b.solution
@@ -107,12 +111,25 @@ struct NineLivesGrid: View {
             } else if let wrong = marks.wrong[i] {
                 PawTile(digit: wrong, kind: .wrong, size: m.cell * 0.9)
                     .shake(trigger: marks.wrongCell == i ? marks.wrongBump : 0)
+                    .transition(.opacity)
+            } else if let pencilled = marks.pencil[i] {
+                ZStack {
+                    PencilPaper(corner: m.cell * 0.22, line: max(1.5, m.cell * 0.045), edge: !(isSelected && marks.pencilling))
+                        .padding(m.cell * 0.06)
+                    PencilDigit(digit: pencilled, size: m.cell * 0.7)
+                }
+                // One layer: it fades as a whole when Clear takes it.
+                .compositingGroup()
+                .transition(.opacity)
             } else if i < marks.notes.count, !marks.notes[i].isEmpty {
                 NotesView(notes: marks.notes[i], size: m.cell)
             }
             if isSelected {
+                let line = max(2.5, m.cell * 0.09)
                 RoundedRectangle(cornerRadius: m.cell * 0.26, style: .continuous)
-                    .strokeBorder(NineLivesStyle.selectRing, lineWidth: max(2.5, m.cell * 0.09))
+                    .strokeBorder(
+                        marks.pencilling ? NineLivesStyle.pencil : NineLivesStyle.selectRing,
+                        style: StrokeStyle(lineWidth: line, dash: marks.pencilling ? [line * 2.2, line * 1.4] : []))
             }
         }
         .contentShape(Rectangle())
@@ -145,6 +162,7 @@ struct NineLivesGrid: View {
             return "\(solution[i]), answer"
         }
         if d == 0, let wrong = marks.wrong[i] { return "\(wrong), wrong" }
+        if d == 0, let pencilled = marks.pencil[i] { return "Pencil \(pencilled)" }
         if d == 0 {
             let notes = i < marks.notes.count ? marks.notes[i].sorted() : []
             return notes.isEmpty ? "Empty" : "Notes \(notes.map(String.init).joined(separator: " "))"

@@ -29,7 +29,7 @@ if (!secret || !date) throw new Error("usage: plan <secret> <date>");
 type Plan = { game: DailyGameId; floorMs: number; paceMs: number; states: string[]; puzzleHash: string; puzzle: unknown; moves: unknown[]; movesHash: string; expect: Record<string, unknown>; extra?: Record<string, unknown> };
 const out: Plan[] = [];
 /** Each game's rules as today's apps ask for them (`api.mjs` asks the same). */
-const RULES: Partial<Record<DailyGameId, string>> = { "nine-lives": "lives" };
+const RULES: Partial<Record<DailyGameId, string>> = { "nine-lives": "nine" };
 
 for (const game of ["nine-lives", "box-fort", "sniff", "cat-nap"] as DailyGameId[]) {
   const m = DAILY_GAMES[game] as DailyModule;

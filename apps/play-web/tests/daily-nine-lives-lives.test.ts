@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Nine Lives' lives rules on the web (docs/daily-protocol.md "## Nine Lives"): the board model,
+ * Nine Lives' lives rules on the web (docs/daily-protocol.md "## Nine Lives"), which a run an app
+ * from 2026-11-26 started still plays (`daily-nine-lives-nine.test.ts` has today's): the board model,
  * the play screen against a fake run session, the end's words, and the TV's watch view.
  */
 import { h, render } from "preact";
@@ -12,6 +13,7 @@ import nineLives from "../src/daily/nine-lives/dish";
 import { SAMPLE_GIVENS, SAMPLE_SOLUTION } from "../src/daily/nine-lives/local";
 import {
   answered,
+  dropWrong,
   erase,
   hasLives,
   hintsSpent,
@@ -88,27 +90,22 @@ describe("the board model under the lives rules", () => {
   test("the same wrong digit in the same cell isn't sent again, and costs nothing", () => {
     const i = open[0]!;
     let v = wrongAt(press(tap(fresh(), i), wrongOf(i)).view, { i, d: wrongOf(i), lives: 2 });
-    v = erase(v).view;
+    v = dropWrong(v, i);
     expect(v.wrong[i]).toBe(0);
     const again = press(v, wrongOf(i));
     expect(again.move).toBeUndefined();
-    expect(again.view.wrong[i]).toBe(wrongOf(i));
-    expect(again.view.lives).toBe(2);
-    expect(again.view.clashBump).toBe(v.clashBump + 1);
+    expect(again.view).toBe(v);
     // Another digit there is a new set, and replaces the red one.
     const other = press(again.view, right(i));
     expect(other.move).toEqual({ k: "set", i, d: right(i) });
     expect(other.view.wrong[i]).toBe(0);
   });
 
-  test("erase clears a wrong number here and never sends clear", () => {
+  test("a note over a wrong number takes its place; Backspace clears notes and never sends clear", () => {
     const i = open[0]!;
     const v = wrongAt(press(tap(fresh(), i), wrongOf(i)).view, { i, d: wrongOf(i), lives: 2 });
-    const e = erase(v);
-    expect(e.move).toBeUndefined();
-    expect(e.view.wrong[i]).toBe(0);
-    // Notes still go on the empty cell, and erase clears them, never sent.
-    const noted = press(toggleNotes(e.view), 5).view;
+    const noted = press(toggleNotes(v), 5).view;
+    expect(noted.wrong[i]).toBe(0);
     expect(noted.notes[i]).not.toBe(0);
     const cleared = erase(noted);
     expect(cleared.move).toBeUndefined();
@@ -145,7 +142,7 @@ describe("the board model under the lives rules", () => {
     expect(isSolved(answered(a.view, a.move!))).toBe(true);
   });
 
-  test("resuming shows the lives, hints left, and each still-open cell's latest wrong number", () => {
+  test("resuming shows the lives and hints left, knows what was tried, and shows no wrong number (a TV does)", () => {
     const [i, j, k] = [open[0]!, open[1]!, open[2]!];
     const cells = [...SAMPLE_GIVENS];
     cells[k] = right(k);
@@ -162,10 +159,12 @@ describe("the board model under the lives rules", () => {
     });
     expect(v.lives).toBe(0);
     expect(v.hintsLeft).toBe(1);
-    expect(v.wrong[i]).toBe((wrongOf(i) % 9) + 1);
+    expect(v.wrong.every((d) => d === 0)).toBe(true);
+    const tv = start({ givens: SAMPLE_GIVENS }, livesState({ cells, lives: 1, wrong: [{ i, d: 1 }, { i, d: (wrongOf(i) % 9) + 1 }, { i: k, d: wrongOf(k) }] }), true);
+    expect(tv.wrong[i]).toBe((wrongOf(i) % 9) + 1);
     // Fixed since: its wrong number doesn't show.
-    expect(v.wrong[k]).toBe(0);
-    expect(v.wrong[j]).toBe(0);
+    expect(tv.wrong[k]).toBe(0);
+    expect(tv.wrong[j]).toBe(0);
     // Both wrong digits stay known in that cell.
     expect(v.tried[i]).toBe((1 << (wrongOf(i) - 1)) | (1 << (((wrongOf(i) % 9) + 1) - 1)));
     expect(isOut(v)).toBe(true);
@@ -284,7 +283,7 @@ describe("the play screen under the lives rules", () => {
     expect(fake.sent).toHaveLength(1);
   });
 
-  test("a wrong number turns red, a life goes, and its tip shows once", async () => {
+  test("a wrong number turns red and a life goes; no tip (it says what nine costs)", async () => {
     const fake = fakeSession();
     mount(fake.session);
     const i = open[0]!;
@@ -295,25 +294,21 @@ describe("the play screen under the lives rules", () => {
     expect(lives().getAttribute("aria-label")).toBe("2 lives left");
     expect(root!.querySelectorAll(".nl-lost")).toHaveLength(1);
     expect(root!.querySelectorAll(".nl-life-pop")).toHaveLength(1);
-    expect(tips()).toEqual(["Wrong numbers cost a life."]);
-    // The same digit again: red again, never sent. Erase clears it, never sent.
+    expect(tips()).toEqual([]);
+    // Its key rests for that cell: it can't be sent again. There is nothing to erase.
+    expect(key(wrongOf(i)).disabled).toBe(true);
     click(key(wrongOf(i)));
     expect(fake.sent).toHaveLength(1);
-    click([...root!.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Erase")!);
-    expect(cell(i).getAttribute("aria-label")).toMatch(/empty$/);
-    expect(fake.sent).toHaveLength(1);
-    // The next number entered learns the tip.
-    click(key(right(i)));
-    expect(tips()).toEqual([]);
+    expect([...root!.querySelectorAll("button")].some((b) => b.textContent === "Erase")).toBe(false);
   });
 
-  test("three hints, then the button is spent; the first one's tip shows", async () => {
+  test("three hints, then the button is spent; no tip", async () => {
     const fake = fakeSession();
     mount(fake.session);
     for (let n = 0; n < 3; n++) {
       await act(async () => hintButton().click());
       await act(async () => {});
-      if (n === 0) expect(tips()).toEqual(["Three hints a day."]);
+      expect(tips()).toEqual([]);
     }
     expect(hintButton().getAttribute("aria-label")).toBe("Hint, 0 left");
     expect(hintButton().disabled).toBe(true);

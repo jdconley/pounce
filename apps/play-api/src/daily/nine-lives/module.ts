@@ -2,12 +2,15 @@
  * Nine Lives as a Daily Dish game (server plan Task 3). The server holds the whole puzzle; a client
  * gets only the givens, sends one cell at a time, and learns a cell's answer only from a hint.
  *
- * Two sets of rules, fixed at a run's first start (spec, "Nine Lives: lives and hints"):
+ * Three sets of rules, fixed at a run's first start (spec, "Nine Lives: nine lives" and "Nine
+ * Lives: lives and hints"):
  * - **The first rules** (no `rules`: every app before 2026-11-26): any digit anywhere, changed and
  *   cleared at will; unlimited hints at 30 seconds each.
- * - **`"lives"`:** each set is checked against the solution as it comes. A right digit locks; a
- *   wrong one costs one of three lives and never reaches the board, and the third ends the run
- *   `missed`. Three hints, free, never a life.
+ * - **`"lives"`** (TestFlight builds from 2026-11-26): each set is checked against the solution as
+ *   it comes. A right digit locks; a wrong one costs one of three lives and never reaches the
+ *   board, and the third ends the run `missed`. Three hints, free, never a life.
+ * - **`"nine"`** (JD, 2026-11-30): checked the same way, with nine lives. A wrong number costs
+ *   one and a hint costs one. A hint never takes the last.
  */
 import { HINT_PENALTY_MS } from "../run-core";
 
@@ -36,7 +39,21 @@ export const LIVES = 3;
 /** Hints a run may use, under the `"lives"` rules. */
 export const HINTS = 3;
 
+/** The rules a start asks for to play with nine lives. */
+export const NINE_RULES = "nine";
+/** Lives a run starts with, under the `"nine"` rules. */
+export const NINE = 9;
+
+/** The rules that check each set: `"lives"` and `"nine"`. */
 const withLives = (s: NineLivesState): boolean => s.lives !== undefined;
+/** The `"nine"` rules: a hint costs a life. */
+const withNine = (s: NineLivesState): boolean => s.rules === NINE_RULES;
+/** Hints a run may still take: the count left, or under `"nine"` every life but the last. */
+const hintsLeft = (s: NineLivesState): number =>
+  withNine(s) ? Math.max(0, (s.lives as number) - 1) : Math.max(0, HINTS - s.hinted.length);
+
+/** Rules by age. An app can play the rules it asks for, and any before them. */
+const age = (rules: string | undefined): number => [LIVES_RULES, NINE_RULES].indexOf(rules ?? "");
 
 /** Faster than this is kept but marked too fast (spec §3). Builder's numbers, from the levels. */
 export const FLOOR_MS: Record<DayLevel, number> = {
@@ -51,7 +68,7 @@ export const FLOOR_MS: Record<DayLevel, number> = {
 
 const solved = (p: NineLivesPuzzle, s: NineLivesState): boolean => s.cells.every((d, i) => d === p.solution[i]);
 
-const ended = (p: NineLivesPuzzle, state: NineLivesState, reveal?: { i: number; d: number }): Applied<NineLivesState> => {
+const ended = (p: NineLivesPuzzle, state: NineLivesState, reveal?: { i: number; d: number; lives?: number }): Applied<NineLivesState> => {
   const base = reveal ? { ok: true as const, state, reveal } : { ok: true as const, state };
   return solved(p, state) ? { ...base, end: "solved" } : base;
 };
@@ -83,7 +100,7 @@ function hintCell(p: NineLivesPuzzle, s: NineLivesState): number {
 }
 
 /**
- * A move under the `"lives"` rules: a set in an open cell only, checked on entry. A right digit is
+ * A move under the `"lives"` and `"nine"` rules: a set in an open cell only, checked on entry. A right digit is
  * placed and locks; a wrong one costs a life, is remembered, and reveals itself (with the solution
  * when it was the last life). `clear` is illegal: the board never holds a wrong digit to clear.
  */
@@ -118,7 +135,11 @@ export const nineLives: DailyModule<NineLivesPuzzle, NineLivesState, NineLivesMo
   id: "nine-lives",
   make: makePuzzle,
   publicPuzzle: (p) => ({ givens: [...p.givens] }),
-  init: (p, rules) => (rules === LIVES_RULES ? { cells: [...p.givens], hinted: [], lives: LIVES, wrong: [] } : { cells: [...p.givens], hinted: [] }),
+  init(p, rules) {
+    const s: NineLivesState = { cells: [...p.givens], hinted: [] };
+    if (rules === NINE_RULES) return { ...s, rules, lives: NINE, wrong: [] };
+    return rules === LIVES_RULES ? { ...s, lives: LIVES, wrong: [] } : s;
+  },
   parseMove,
   apply(p, s, m) {
     if (solved(p, s)) return { ok: false, reason: "over" };
@@ -128,15 +149,18 @@ export const nineLives: DailyModule<NineLivesPuzzle, NineLivesState, NineLivesMo
   },
   hint(p, s) {
     if (solved(p, s) || (withLives(s) && (s.lives as number) <= 0)) return { ok: false, reason: "over" };
-    if (withLives(s) && s.hinted.length >= HINTS) return { ok: false, reason: "illegal" };
+    if (withLives(s) && hintsLeft(s) === 0) return { ok: false, reason: "illegal" };
     const i = hintCell(p, s);
     const reveal = { i, d: p.solution[i]! };
-    return ended(p, applyReveal(s, reveal), reveal);
+    const next = applyReveal(s, reveal);
+    if (!withNine(s)) return ended(p, next, reveal);
+    const lives = (s.lives as number) - 1;
+    return ended(p, { ...next, lives }, { ...reveal, lives });
   },
   hintMs: (s) => (withLives(s) ? 0 : HINT_PENALTY_MS),
-  // Hints taken under lives stay free after the run goes back to the first rules.
+  // Hints taken under lives (or paid for with one) stay free after the run goes back to the first rules.
   freeHints: (s) => s.freeHints ?? 0,
-  rulesOf: (s) => (withLives(s) ? LIVES_RULES : undefined),
+  canPlay: (s, rules) => age(rules) >= age(withNine(s) ? NINE_RULES : withLives(s) ? LIVES_RULES : undefined),
   // Back to the first rules: the right numbers and hints stay, lives and wrong numbers go.
   toFirstRules: (_p, s) => ({ cells: [...s.cells], hinted: [...s.hinted], freeHints: s.hinted.length }),
   progress: (p, s) => progressOf(p.givens, s.cells),
@@ -146,9 +170,9 @@ export const nineLives: DailyModule<NineLivesPuzzle, NineLivesState, NineLivesMo
     return {
       cells: [...s.cells],
       hinted: [...s.hinted],
-      rules: LIVES_RULES,
+      rules: withNine(s) ? NINE_RULES : LIVES_RULES,
       lives,
-      hintsLeft: Math.max(0, HINTS - s.hinted.length),
+      hintsLeft: hintsLeft(s),
       wrong: (s.wrong as Wrong[]).map((w) => ({ ...w })),
       // Only once the run ended out of lives: the solution, to show kindly.
       ...(lives === 0 ? { solution: [...p.solution] } : {}),

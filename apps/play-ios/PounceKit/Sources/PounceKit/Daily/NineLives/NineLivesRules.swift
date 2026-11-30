@@ -52,12 +52,20 @@ public enum NineLivesRules: String, Sendable, Equatable, Codable {
     /// No `rules` at start (every app before 2026-11-26): no check against the solution, clashes,
     /// unlimited hints at 30 seconds each.
     case first
-    /// `{ "rules": "lives" }`: a wrong number costs one of three lives, right numbers lock, three
-    /// free hints.
+    /// `{ "rules": "lives" }` (TestFlight builds from 2026-11-26): a wrong number costs one of three
+    /// lives, right numbers lock, three free hints.
     case lives
+    /// `{ "rules": "nine" }` (2026-11-30): checked as under lives, with nine of them. A wrong number
+    /// costs one and a hint costs one; a hint never takes the last.
+    case nine
 
-    public static let lifeCount = 3
+    /// Lives a run starts with, and the heads its row draws.
+    public var lifeCount: Int { self == .nine ? 9 : 3 }
+    /// Hints a run starts with, under the lives rules. Under nine they cost lives.
     public static let hintCount = 3
+
+    /// Nine's lives a hint may take: all but the last.
+    static func hintsLeft(lives: Int) -> Int { max(0, lives - 1) }
 }
 
 /// A wrong number, as the server lists it: cell `i`, digit `d`.
@@ -71,8 +79,8 @@ public struct NineLivesWrong: Sendable, Equatable, Hashable, Codable {
 }
 
 /// The run's board as the server keeps it (`publicState`): every cell, and the cells hints filled.
-/// Under the lives rules also what is left (`lives`, `hintsLeft`), every wrong number entered, and
-/// the solution once the run ended out of lives. Every field past `cells` decodes leniently.
+/// Under the lives and nine rules also what is left (`lives`, `hintsLeft`), every wrong number
+/// entered, and the solution once the run ended out of lives. Every field past `cells` decodes leniently.
 public struct NineLivesState: Sendable, Equatable, Codable {
     public let cells: [Int]
     public let hinted: [Int]
@@ -83,14 +91,15 @@ public struct NineLivesState: Sendable, Equatable, Codable {
     public let solution: [Int]?
 
     public init(
-        cells: [Int], hinted: [Int], rules: NineLivesRules = .first, lives: Int = NineLivesRules.lifeCount,
+        cells: [Int], hinted: [Int], rules: NineLivesRules = .first, lives: Int? = nil,
         hintsLeft: Int = NineLivesRules.hintCount, wrong: [NineLivesWrong] = [], solution: [Int]? = nil
     ) {
+        let lives = lives ?? rules.lifeCount
         self.cells = cells
         self.hinted = hinted
         self.rules = rules
         self.lives = lives
-        self.hintsLeft = hintsLeft
+        self.hintsLeft = rules == .nine ? NineLivesRules.hintsLeft(lives: lives) : hintsLeft
         self.wrong = wrong
         self.solution = solution
     }
@@ -101,12 +110,15 @@ public struct NineLivesState: Sendable, Equatable, Codable {
         let c = try decoder.container(keyedBy: Key.self)
         cells = try c.decode([Int].self, forKey: .cells)
         hinted = (try? c.decodeIfPresent([Int].self, forKey: .hinted)) ?? []
-        // An unknown rules name is a newer server's: play it as lives, the rules that check.
+        // An unknown rules name is a newer server's: play it as nine, the newest rules that check.
         let name = (try? c.decodeIfPresent(String.self, forKey: .rules)) ?? nil
-        rules = name.map { NineLivesRules(rawValue: $0) ?? .lives } ?? .first
-        lives = ((try? c.decodeIfPresent(Int.self, forKey: .lives)) ?? nil).map { min(max($0, 0), NineLivesRules.lifeCount) }
-            ?? NineLivesRules.lifeCount
-        hintsLeft = ((try? c.decodeIfPresent(Int.self, forKey: .hintsLeft)) ?? nil).map { max($0, 0) } ?? NineLivesRules.hintCount
+        let rules = name.map { NineLivesRules(rawValue: $0) ?? .nine } ?? .first
+        let most = rules.lifeCount
+        let lives = ((try? c.decodeIfPresent(Int.self, forKey: .lives)) ?? nil).map { min(max($0, 0), most) } ?? most
+        let hints = ((try? c.decodeIfPresent(Int.self, forKey: .hintsLeft)) ?? nil).map { max($0, 0) } ?? NineLivesRules.hintCount
+        self.rules = rules
+        self.lives = lives
+        hintsLeft = rules == .nine ? NineLivesRules.hintsLeft(lives: lives) : hints
         // One odd entry drops itself, not the list.
         let raw = ((try? c.decodeIfPresent([DailyJSON].self, forKey: .wrong)) ?? nil) ?? []
         wrong = raw.compactMap { try? $0.decoded(as: NineLivesWrong.self) }
@@ -118,7 +130,7 @@ public struct NineLivesState: Sendable, Equatable, Codable {
         var c = encoder.container(keyedBy: Key.self)
         try c.encode(cells, forKey: .cells)
         try c.encode(hinted, forKey: .hinted)
-        guard rules == .lives else { return }
+        guard rules != .first else { return }
         try c.encode(rules, forKey: .rules)
         try c.encode(lives, forKey: .lives)
         try c.encode(hintsLeft, forKey: .hintsLeft)
@@ -127,11 +139,12 @@ public struct NineLivesState: Sendable, Equatable, Codable {
     }
 }
 
-/// What the server reveals for Nine Lives. A hint is `{ i, d }`; under the lives rules a wrong set
-/// is `{ k: "wrong", i, d, lives }`, and the one that leaves no lives also carries
+/// What the server reveals for Nine Lives. A hint is `{ i, d }`, and under the nine rules
+/// `{ i, d, lives }`; under the lives and nine rules a wrong set is `{ k: "wrong", i, d, lives }`, and the one that leaves no lives also carries
 /// `"solution": [81]`. A kind this app doesn't know decodes as `.other` and is skipped.
 public enum NineLivesReveal: Sendable, Equatable, Decodable {
-    case hint(cell: Int, digit: Int)
+    /// `lives`: what is left after it, where a hint costs one.
+    case hint(cell: Int, digit: Int, lives: Int?)
     /// `lives`: what is left after it. `solution`: only on the one that leaves none.
     case wrong(cell: Int, digit: Int, lives: Int, solution: [Int]?)
     case other
@@ -143,15 +156,15 @@ public enum NineLivesReveal: Sendable, Equatable, Decodable {
         let k = (try? c.decodeIfPresent(String.self, forKey: .k)) ?? nil
         let i = (try? c.decodeIfPresent(Int.self, forKey: .i)) ?? nil
         let d = (try? c.decodeIfPresent(Int.self, forKey: .d)) ?? nil
+        let lives = (try? c.decodeIfPresent(Int.self, forKey: .lives)) ?? nil
         switch k {
         case nil:
-            if let i, let d { self = .hint(cell: i, digit: d) } else { self = .other }
+            if let i, let d { self = .hint(cell: i, digit: d, lives: lives.map { max($0, 0) }) } else { self = .other }
         case "wrong":
             guard let i, let d else { self = .other; return }
-            let lives = ((try? c.decodeIfPresent(Int.self, forKey: .lives)) ?? nil) ?? 0
             let solution = (try? c.decodeIfPresent([Int].self, forKey: .solution)) ?? nil
             self = .wrong(
-                cell: i, digit: d, lives: min(max(lives, 0), NineLivesRules.lifeCount),
+                cell: i, digit: d, lives: max(lives ?? 0, 0),
                 solution: solution?.count == NineLivesBoard.cellCount ? solution : nil)
         default:
             self = .other
@@ -161,8 +174,8 @@ public enum NineLivesReveal: Sendable, Equatable, Decodable {
 
 /// Why a move is refused, as the server's `Applied.reason`.
 public enum NineLivesRefusal: String, Sendable, Equatable {
-    /// A given, or a cell a hint filled. Under the lives rules also a cell holding its answer, any
-    /// `clear`, and a hint with none left.
+    /// A given, or a cell a hint filled. Under the lives and nine rules also a cell holding its
+    /// answer, any `clear`, and a hint with none left (nine: on the last life).
     case illegal
     /// The grid is already solved.
     case over
@@ -173,15 +186,17 @@ public struct NineLivesBoard: Sendable, Equatable {
 
     public let givens: [Int]
     public let rules: NineLivesRules
-    /// Under the first rules, any digit; under the lives rules, only right ones (and, on the phone,
+    /// Under the first rules, any digit; under the lives and nine rules, only right ones (and, on the phone,
     /// a set waiting for the server's answer).
     public private(set) var cells: [Int]
     /// Cells a hint filled, ascending. Locked like givens.
     public private(set) var hinted: [Int]
-    /// The lives rules: lives left (3 to 0), hints left (3 to 0), every wrong number entered, and
-    /// the solution once the run ended out of lives.
-    public private(set) var lives = NineLivesRules.lifeCount
-    public private(set) var hintsLeft = NineLivesRules.hintCount
+    /// The lives and nine rules: lives left (from 3, or 9), every wrong number entered, and the
+    /// solution once the run ended out of lives.
+    public private(set) var lives: Int
+    /// Hints left: counted from 3 (lives), or the lives a hint may take (nine).
+    public var hintsLeft: Int { hintCostsLife ? NineLivesRules.hintsLeft(lives: lives) : hintCount }
+    private var hintCount = NineLivesRules.hintCount
     public private(set) var wrong: [NineLivesWrong] = []
     public private(set) var solution: [Int]?
 
@@ -189,6 +204,7 @@ public struct NineLivesBoard: Sendable, Equatable {
         precondition(givens.count == Self.cellCount, "a grid has 81 cells")
         self.givens = givens
         self.rules = rules
+        lives = rules.lifeCount
         cells = givens
         hinted = []
     }
@@ -199,7 +215,7 @@ public struct NineLivesBoard: Sendable, Equatable {
         cells = state.cells
         hinted = state.hinted
         lives = state.lives
-        hintsLeft = state.hintsLeft
+        if !hintCostsLife { hintCount = state.hintsLeft }
         wrong = state.wrong
         solution = state.solution
     }
@@ -208,10 +224,14 @@ public struct NineLivesBoard: Sendable, Equatable {
         NineLivesState(cells: cells, hinted: hinted, rules: rules, lives: lives, hintsLeft: hintsLeft, wrong: wrong, solution: solution)
     }
 
-    public var playsLives: Bool { rules == .lives }
-    /// The lives rules, and none left: the run ended `missed`.
+    /// Each set is checked and lives run out: the lives and nine rules.
+    public var playsLives: Bool { rules != .first }
+    /// The nine rules: a hint costs a life.
+    public var hintCostsLife: Bool { rules == .nine }
+    /// The lives or nine rules, and none left: the run ended `missed`.
     public var isOutOfLives: Bool { playsLives && lives == 0 }
-    /// A hint may be asked: always under the first rules, while some are left under lives.
+    /// A hint may be asked: always under the first rules, while some are left under lives, and
+    /// under nine while it wouldn't take the last life.
     public var hintsAvailable: Bool { !playsLives || hintsLeft > 0 }
     /// Under the lives rules, this digit in this cell already cost a life: never send it again.
     public func costALife(_ cell: Int, _ digit: Int) -> Bool { wrong.contains(NineLivesWrong(i: cell, d: digit)) }
@@ -284,14 +304,17 @@ public struct NineLivesBoard: Sendable, Equatable {
     }
 
     /// The server's hint filled `cell` with `digit`; that cell is locked from now on. Under the
-    /// lives rules it uses one of the hints left.
-    public mutating func applyReveal(cell: Int, digit: Int) {
+    /// lives rules it uses one of the hints left; under nine it cost a life, and `left` is what the
+    /// server says remains. Said twice, or late, it never counts again.
+    public mutating func applyReveal(cell: Int, digit: Int, lives left: Int? = nil) {
         cells[cell] = digit
-        if !hinted.contains(cell) {
+        let fresh = !hinted.contains(cell)
+        if fresh {
             hinted.append(cell)
             hinted.sort()
-            if playsLives { hintsLeft = max(0, hintsLeft - 1) }
+            if rules == .lives { hintCount = max(0, hintCount - 1) }
         }
+        if hintCostsLife { lives = min(lives, max(0, left ?? lives - (fresh ? 1 : 0))) }
     }
 
     /// The server said `digit` in `cell` is wrong, with `lives` left: it comes out of the cell, and

@@ -125,7 +125,7 @@ test("a Cucumber aimed past the next player shows pickled while it waits", async
 
 test("laying down on Cards turns this phone to the Table, and no one else's does", async ({ page }, info) => {
   test.skip(info.project.name === "laptop-chrome", "a phone at a TV table");
-  const { send } = await standInServer(page);
+  const { send, settle } = await standInServer(page);
   const play = server(send);
   // A TV shows the table: this phone is on Cards.
   const hand = [1, 13, 25, 4, 16, 28, 9, 11];
@@ -165,9 +165,13 @@ test("laying down on Cards turns this phone to the Table, and no one else's does
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/laid-down-table-${info.project.name}.png` });
 
   // It stays, as a press of the switch would: through a reload, and until Cards is pressed.
+  settle();
   await page.reload();
   await expect(view("Table")).toHaveAttribute("aria-pressed", "true");
   await view("Cards").click();
+  await expect(page.locator(".ctl")).toBeVisible();
+  // And Cards stays too: the lay down isn't played again.
+  await page.waitForTimeout(1500);
   await expect(page.locator(".ctl")).toBeVisible();
 });
 

@@ -39,6 +39,9 @@
   "startLives": {
     "rules": "lives"
   },
+  "startNine": {
+    "rules": "nine"
+  },
   "tvOn": {
     "on": true
   },

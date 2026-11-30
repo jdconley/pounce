@@ -21,6 +21,12 @@ enum NineLivesStyle {
     static let shown = Palette.violet.mix(with: .white, by: 0.62)
     /// A number on its way to the server: neutral, neither right nor wrong, until the answer lands.
     static let checking = Palette.night.mix(with: .white, by: 0.42)
+    /// Pencil: mint graphite on a dark dashed cell. No tile is this colour, and the strokes, the
+    /// dashes and the missing paw say it without colour. About 10:1 on its paper over any cushion.
+    static let pencil = Color(red: 0.604, green: 0.953, blue: 0.824)
+    static let pencilGrain = Color(red: 0.91, green: 1, blue: 0.97).opacity(0.55)
+    static let pencilButton = Palette.ink.mix(with: Palette.violet, by: 0.35)
+    static let pencilPaper = Palette.ink.opacity(0.72)
     /// A life: a bright cat head. A lost one is a dim ghost of it.
     static let life = Palette.magenta.mix(with: Palette.orange, by: 0.25)
     static let lifeLost = Palette.ink.opacity(0.5)
@@ -128,13 +134,15 @@ private struct InnerEarsShape: Shape {
 struct LifeHead: View {
     let alive: Bool
     let size: CGFloat
+    /// The face's color while alive.
+    var face = NineLivesStyle.life
 
     var body: some View {
         let rim = max(2, size * 0.075)
         ZStack {
-            CatHeadShape().fill(alive ? NineLivesStyle.life : NineLivesStyle.lifeLost)
+            CatHeadShape().fill(alive ? face : NineLivesStyle.lifeLost)
             if alive {
-                InnerEarsShape().fill(Palette.yellow.mix(with: NineLivesStyle.life, by: 0.35))
+                InnerEarsShape().fill(face == NineLivesStyle.life ? Palette.yellow.mix(with: face, by: 0.35) : Palette.orange)
             }
             CatHeadShape().stroke(alive ? Palette.ink : Color.white.opacity(0.35), style: StrokeStyle(lineWidth: rim, lineJoin: .round))
             if alive {
@@ -159,21 +167,42 @@ struct LifeHead: View {
     }
 }
 
-/// Lives left, as three cat heads; a lost one ghosts and shrinks a little.
+/// Lives left, as cat heads: three in a row, or nine in threes (a row of them, or stacked, one three
+/// under another). A lost one ghosts and shrinks a little.
 struct LivesRow: View {
     let left: Int
+    let of: Int
     let size: CGFloat
+    var stacked = false
+
+    /// Gaps, in heads: between heads of a three, and between threes.
+    private static let gap: CGFloat = 0.22, tight: CGFloat = 0.11, between: CGFloat = 0.44
+
+    /// The largest head whose row of `count` fits `width`.
+    static func size(fitting width: CGFloat, of count: Int) -> CGFloat {
+        guard count > 3 else { return width / (CGFloat(count) + gap * CGFloat(count - 1)) }
+        let threes = CGFloat((count + 2) / 3)
+        return width / (CGFloat(count) + tight * (CGFloat(count) - threes) + between * (threes - 1))
+    }
 
     var body: some View {
-        HStack(spacing: size * 0.22) {
-            ForEach(0..<NineLivesRules.lifeCount, id: \.self) { k in
-                LifeHead(alive: k < left, size: size)
-                    .scaleEffect(k < left ? 1 : 0.86)
-                    .opacity(k < left ? 1 : 0.8)
-                    // The one just lost pops off.
-                    .pop(trigger: k < left)
+        let rows = stacked ? AnyLayout(VStackLayout(spacing: size * Self.gap)) : AnyLayout(HStackLayout(spacing: size * Self.between))
+        rows {
+            ForEach(0..<(of + 2) / 3, id: \.self) { three in
+                HStack(spacing: size * (of > 3 && !stacked ? Self.tight : Self.gap)) {
+                    ForEach(three * 3..<min(of, three * 3 + 3), id: \.self) { k in head(k) }
+                }
             }
         }
         .compositingGroup()
+    }
+
+    private func head(_ k: Int) -> some View {
+        LifeHead(alive: k < left, size: size)
+            // Nine are small and many: a lost one shrinks more, so the count reads at a glance.
+            .scaleEffect(k < left ? 1 : of > 3 ? 0.78 : 0.86)
+            .opacity(k < left ? 1 : 0.8)
+            // The one just lost pops off.
+            .pop(trigger: k < left)
     }
 }

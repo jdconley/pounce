@@ -1,15 +1,15 @@
 /**
  * Screenshots of Nine Lives' screens at every size AGENTS.md asks for (a dev tool):
- *   BASE=http://127.0.0.1:8823 OUT=dir STEPS=play,midway,wrong,out,end node scripts/nine-lives-shots.mjs
+ *   BASE=http://127.0.0.1:8823 OUT=dir STEPS=play,midway,pencil,wrong,four,one,out,end node scripts/nine-lives-shots.mjs
  * Needs a server with DAILY=on. Each size plays two runs (two new players): one that is solved
- * (play, midway, end) and one that runs out of lives (wrong, out). "Largest text" is the page's
+ * (play, midway, pencil beside notes, end) and one that runs out of lives (wrong, then four and one left, then out). "Largest text" is the page's
  * root font size at 200%, which every rem in the player follows.
  */
 import { chromium, devices } from "@playwright/test";
 
 const OUT = process.env.OUT ?? "shots";
 const BASE = process.env.BASE ?? "http://127.0.0.1:8823";
-const STEPS = (process.env.STEPS ?? "play,midway,wrong,out,end").split(",");
+const STEPS = (process.env.STEPS ?? "play,midway,pencil,wrong,four,one,out,end").split(",");
 const NAME = process.env.NAME ?? "Bartholomew";
 const SIZES = [
   { name: "phone-320", viewport: { width: 320, height: 568 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -100,9 +100,26 @@ async function player(size) {
 }
 
 for (const size of SIZES) {
-  if (STEPS.some((s) => ["play", "midway", "end"].includes(s))) {
+  if (STEPS.some((s) => ["play", "midway", "pencil", "end"].includes(s))) {
     const p = await player(size);
     if (STEPS.includes("play")) await p.shot("play");
+    if (STEPS.includes("pencil")) {
+      // Some played, a hint, notes in two cells, and several pencilled: first while Pencil is on.
+      for (const i of p.open.slice(0, 12)) await p.put(i, p.solution[i]);
+      await p.page.getByRole("button", { name: /^Hint/ }).click();
+      await p.page.waitForTimeout(400);
+      await p.tip();
+      const free = p.open.slice(14);
+      await p.page.getByRole("button", { name: "Notes" }).click();
+      for (const [i, ds] of [[free[0], [2, 5, 8]], [free[5], [1, 4]], [free[9], [3, 6, 7, 9]]]) for (const d of ds) await p.put(i, d);
+      await p.page.getByRole("button", { name: "Pencil", exact: true }).click();
+      await p.page.waitForTimeout(600);
+      await p.shot("pencil-tip", 300);
+      for (const [k, i] of [1, 2, 3, 6, 8, 11, 13].entries()) await p.put(free[i], p.solution[free[i]] === 9 ? 1 + k : p.solution[free[i]]);
+      await p.shot("pencil");
+      await p.page.getByRole("button", { name: "Pencil", exact: true }).click();
+      await p.shot("pencil-off");
+    }
     if (STEPS.includes("midway") || STEPS.includes("end")) {
       await p.page.getByRole("button", { name: /^Hint/ }).click();
       await p.page.waitForTimeout(500);
@@ -118,17 +135,21 @@ for (const size of SIZES) {
     }
     await p.ctx.close();
   }
-  if (STEPS.some((s) => ["wrong", "out"].includes(s))) {
+  if (STEPS.some((s) => ["wrong", "four", "one", "out"].includes(s))) {
     const p = await player(size);
     for (const i of p.open.slice(0, 8)) await p.put(i, p.solution[i]);
-    const wrongAt = p.open.slice(10, 13);
+    const wrongAt = p.open.slice(10, 19);
     const wrongOf = (i) => (p.solution[i] % 9) + 1;
     await p.put(wrongAt[0], wrongOf(wrongAt[0]));
     if (STEPS.includes("wrong")) await p.shot("wrong", 1200);
     await p.tip();
-    await p.put(wrongAt[1], wrongOf(wrongAt[1]));
-    await p.page.waitForTimeout(600);
-    await p.put(wrongAt[2], wrongOf(wrongAt[2]));
+    for (const [k, i] of wrongAt.entries()) {
+      if (k === 0) continue;
+      await p.put(i, wrongOf(i));
+      await p.page.waitForTimeout(400);
+      if (k === 4 && STEPS.includes("four")) await p.shot("four", 900);
+      if (k === 7 && STEPS.includes("one")) await p.shot("one", 900);
+    }
     if (STEPS.includes("out")) {
       await p.shot("out-reveal", 900);
       // The end comes over the board after the solution fills in (its CSS delay).

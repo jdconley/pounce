@@ -28,12 +28,15 @@ struct PillButton: View {
     /// A word in toy lettering after the icon ("Create", "Join"), for a pill whose icon alone
     /// isn't obvious.
     let title: String?
+    /// A small mark after the word, drawn at about the word's height (a cat head: what it costs).
+    let trailing: ((CGFloat) -> AnyView)?
     let accessibilityLabel: LocalizedStringKey
     let action: () -> Void
 
     init(
         icon: String?, color: Color, size: PillSize = .large, width: CGFloat? = nil, iconOutline: Color? = nil,
-        title: String? = nil, accessibilityLabel: LocalizedStringKey, action: @escaping () -> Void
+        title: String? = nil, trailing: ((CGFloat) -> AnyView)? = nil, accessibilityLabel: LocalizedStringKey,
+        action: @escaping () -> Void
     ) {
         self.icon = icon
         self.color = color
@@ -41,6 +44,7 @@ struct PillButton: View {
         self.width = width
         self.iconOutline = iconOutline
         self.title = title
+        self.trailing = trailing
         self.accessibilityLabel = accessibilityLabel
         self.action = action
     }
@@ -54,7 +58,7 @@ struct PillButton: View {
             EmptyView()
         }
         .buttonStyle(
-            PillButtonStyle(icon: icon, color: color, size: size, width: width, iconOutline: iconOutline, title: title))
+            PillButtonStyle(icon: icon, color: color, size: size, width: width, iconOutline: iconOutline, title: title, trailing: trailing))
         .accessibilityLabel(accessibilityLabel)
     }
 }
@@ -66,6 +70,7 @@ private struct PillButtonStyle: ButtonStyle {
     let width: CGFloat?
     let iconOutline: Color?
     let title: String?
+    let trailing: ((CGFloat) -> AnyView)?
 
     static let lip: CGFloat = 6
     static let press: CGFloat = 4
@@ -105,6 +110,7 @@ private struct PillButtonStyle: ButtonStyle {
                                 .minimumScaleFactor(0.6)
                                 .accessibilityHidden(true)
                         }
+                        if let trailing { trailing(h * 0.52).accessibilityHidden(true) }
                     }
                     .padding(.horizontal, h * 0.22)
                 }

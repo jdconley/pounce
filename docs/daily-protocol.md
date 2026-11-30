@@ -55,8 +55,9 @@ carry on. A run ends solved, missed (Sniff), given up, done (Box Fort), or close
 ### `POST /v1/daily/{game}/start`
 
 No body, or `{ "rules": "<rules>" }` for a game with more than one set of rules (Nine Lives'
-`"lives"`, below). The rules are fixed at the run's first start; a later start's body is ignored,
-and so is anything else in it. 200:
+`"nine"` and `"lives"`, below): the newest rules the app plays. The rules are fixed at the run's
+first start; a later start from an app that can't play them puts an open run back on the game's
+first rules, and any other later start's body is ignored, as is anything else in it. 200:
 
 ```json
 {
@@ -83,7 +84,7 @@ and so is anything else in it. 200:
 - `seq` counts the moves the server has accepted. `hints` counts hints used. `result` is set once
   the run has ended (below); then show the end screen.
 - `hintMs` is what one hint adds to the run's time: 30 seconds, or 0 under Nine Lives' `"lives"`
-  rules. A server before this field always added 30 seconds.
+  and `"nine"` rules. A server before this field always added 30 seconds.
 - `activeMs` is the run's active time so far (below, "Active time"). Count on from it while the
   puzzle is on screen. A server before this field had none: count from `startedAt`.
 - `run` is unguessable and names no one. Keep it for the calls below.
@@ -101,7 +102,7 @@ and so is anything else in it. 200:
 - Send a batch at least every second while moves are waiting, and at once for a Sniff guess or Box
   Fort's last piece of a set. At most 100 moves per batch, and a body of at most 8 KB (else a 400).
 - The batch is all or nothing: the first move refused refuses it, and nothing changes.
-- A move that ends the run (the solving move, Sniff's sixth guess, Nine Lives' third wrong number)
+- A move that ends the run (the solving move, Sniff's sixth guess, Nine Lives' last life)
   ends the batch too: the moves before it and it are taken, any after it are dropped, and `seq`
   counts only the ones taken.
 
@@ -362,11 +363,43 @@ Spec §3, "The clock" (JD, 2026-11-26).
 - Any digit may go in any open cell, and be changed or cleared. The run ends solved when every cell
   holds its answer. Unlimited hints, 30 seconds each (`hintMs` 30000).
 
-### The `"lives"` rules (`{ "rules": "lives" }` at start)
+### Which rules a run plays
 
-Send `{ "rules": "lives" }` on EVERY Nine Lives start, a resume too. A start without it on an open
-lives run is an app that can't show lives: the run goes back to the first rules for good (hints
-used so far stay free), and its state then has no `rules`. Draw from the state start returns.
+Send the newest rules you play on EVERY Nine Lives start, a resume too: `{ "rules": "nine" }`
+(every app from 2026-11-30), `{ "rules": "lives" }` (TestFlight builds from 2026-11-26), or
+nothing (1.2 and before). The first start fixes the run's rules:
+
+| Open run's rules | A start asking `"nine"` | asking `"lives"` | asking nothing |
+|---|---|---|---|
+| `"nine"` | `"nine"` | first rules, for good | first rules, for good |
+| `"lives"` | `"lives"` | `"lives"` | first rules, for good |
+| first rules | first rules | first rules | first rules |
+
+- A start that can't play the open run's rules is an app that can't show them, so the run goes back
+  to the first rules for good. Right numbers and hints stay; hints used so far add no time; lives
+  and wrong numbers go; its state then has no `rules`.
+- **Draw from the state start returns**, whatever you asked for: all three are live.
+- A rules name the server doesn't know counts as nothing.
+- An ended run is never changed.
+
+### The `"nine"` rules (`{ "rules": "nine" }` at start)
+
+Spec: [Nine Lives: nine lives](superpowers/specs/2026-11-20-daily-games-design.md#nine-lives-nine-lives).
+As the `"lives"` rules below, except:
+
+- **State:**
+
+```json
+{ "cells": [81], "hinted": [], "rules": "nine", "lives": 9, "hintsLeft": 8, "wrong": [ { "i": 4, "d": 7 } ] }
+```
+
+  - `lives` is 9 to 0. `wrong` is at most nine. `hintsLeft` is always max(0, `lives` - 1): what a
+    hint may still take. Don't draw it; a TV before 2026-11-30 does.
+- **A hint costs a life.** Its reveal carries what is left: `{ "i", "d", "lives": <left> }`. With
+  one life left a hint is `illegal`: it never ends a run. `hintMs` is 0.
+- **The ninth life** goes only to a wrong number: it ends the run `missed`, with the solution.
+
+### The `"lives"` rules (`{ "rules": "lives" }` at start)
 
 Spec: [Nine Lives: lives and hints](superpowers/specs/2026-11-20-daily-games-design.md#nine-lives-lives-and-hints).
 
@@ -381,8 +414,8 @@ Spec: [Nine Lives: lives and hints](superpowers/specs/2026-11-20-daily-games-des
   - `"solution": [81]` is added once the run ended out of lives, and only then.
 - **A set** goes only in an open cell: not a given, not hinted, not already holding its answer
   (`illegal`). Its answer's digit stays and locks; a wrong one costs a life and changes no cell.
-- **`clear` is `illegal`.** The server holds no wrong numbers to clear; erasing one shown on the
-  phone is the phone's.
+- **`clear` is `illegal`.** The server holds no wrong numbers to clear. Notes and pencilled digits
+  (spec, "Nine Lives: pencil") are the client's own and never sent.
 - **Reveals,** in a moves answer, one per wrong set: `{ "k": "wrong", "i", "d", "lives": <left> }`.
   The set that leaves 0 ends the run `missed`, and its reveal also carries `"solution": [81]`. A
   right set reveals nothing.

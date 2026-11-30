@@ -4,7 +4,8 @@
  */
 import { useRef } from "preact/hooks";
 
-import { hasNote, LIVES, type View } from "./model";
+import { hasNote, type View } from "./model";
+import { PencilDefs, PencilDigit } from "./pencil";
 
 import "./nine-lives.css";
 
@@ -27,6 +28,17 @@ export function PawDefs() {
           <ellipse cx="85" cy="40.5" rx="13.5" ry="15" />
         </g>
         <path id="nl-cat-head" d="M7 15 5 2.5 16 9.5Q21 8 26 9.5L37 2.5 35 15Q39 21 36.5 28 32 36.5 21 36.5 10 36.5 5.5 28 3 21 7 15Z" />
+        <PencilDefs />
+        {/* A whole head as one shape: nine of them are nine `use`s, with no transform of their own. */}
+        {(["cat", "cost"] as const).map((face) => (
+          <g id={`nl-head-${face}`} key={face}>
+            <path class="nl-cat-rim" d="M7 17.5 5 5 16 12Q21 10.5 26 12L37 5 35 17.5Q39 23.5 36.5 30.5 32 39 21 39 10 39 5.5 30.5 3 23.5 7 17.5Z" />
+            <use href="#nl-cat-head" fill={`url(#nl-face-${face})`} />
+            <ellipse class="nl-cat-eye" cx="15" cy="22" rx="2.6" ry="3.4" />
+            <ellipse class="nl-cat-eye" cx="27" cy="22" rx="2.6" ry="3.4" />
+            <path class="nl-cat-eye" d="M18.5 27.5h5L21 30Z" />
+          </g>
+        ))}
         {(
           [
             ["given", "#ffffff", "#ffffff", "#ebe6f5"],
@@ -36,6 +48,7 @@ export function PawDefs() {
             ["answer", "#f3ecff", "#ddccff", "#c9b3ff"],
             ["pending", "#7a5cc0", "#5b3f9e", "#4a3089"],
             ["cat", "#ff9ad8", "#ff4fb8", "#e8399f"],
+            ["cost", "#fff1b8", "#ffd21f", "#ffb71a"],
           ] as const
         ).map(([kind, top, mid, bottom]) => (
           <linearGradient id={`nl-face-${kind}`} key={kind} x1="0" y1="0" x2="0" y2="1">
@@ -63,22 +76,24 @@ export function PawTile(props: { digit: number; kind: TileKind; hollow?: boolean
   );
 }
 
+/** A cat's head alone: what a hint costs, on its button. */
+export function LifeIcon() {
+  return (
+    <svg viewBox="0 0 42 40" class="nl-cat nl-cost" aria-hidden="true">
+      <use href="#nl-head-cost" />
+    </svg>
+  );
+}
+
 /**
  * One life: a cat's head. A lost one stays as a ghost in its place; `pop` (a life lost while
  * watching) also sends a copy of the full head up and away, once.
  */
-function CatHead(props: { lost: boolean; pop: boolean }) {
+function CatHead(props: { lost: boolean; pop: boolean; small?: boolean }) {
+  // Among nine, a ghost is smaller (a wider view of it), so it reads as gone at a glance.
   const head = (
-    <svg viewBox="0 0 42 40" class="nl-cat" aria-hidden="true">
-      <use href="#nl-cat-head" class="nl-cat-rim" />
-      <use href="#nl-cat-head" class="nl-cat-face" fill={props.lost ? undefined : "url(#nl-face-cat)"} />
-      {props.lost ? null : (
-        <g class="nl-cat-eyes">
-          <ellipse cx="15" cy="22" rx="2.6" ry="3.4" />
-          <ellipse cx="27" cy="22" rx="2.6" ry="3.4" />
-          <path d="M18.5 27.5h5L21 30Z" />
-        </g>
-      )}
+    <svg viewBox={props.lost && props.small ? "-5 -5 52 50" : "0 0 42 40"} class="nl-cat" aria-hidden="true">
+      {props.lost ? <use href="#nl-cat-head" class="nl-cat-ghost" /> : <use href="#nl-head-cat" />}
     </svg>
   );
   return (
@@ -94,15 +109,15 @@ function CatHead(props: { lost: boolean; pop: boolean }) {
 }
 
 /**
- * Lives left, as three cats' heads (the lives rules). Only a life lost while it's on screen pops:
+ * Lives left, as cats' heads: nine, in threes (the nine rules), or three (lives). Only a life lost while it's on screen pops:
  * the ones lost before it opened are ghosts from the start.
  */
-export function Lives(props: { lives: number; id?: string }) {
+export function Lives(props: { lives: number; of: number; id?: string }) {
   const from = useRef(props.lives).current;
   return (
-    <span class="nl-lives" id={props.id} role="img" aria-label={props.lives === 1 ? "1 life left" : `${props.lives} lives left`}>
-      {Array.from({ length: LIVES }, (_, k) => (
-        <CatHead key={k} lost={k >= props.lives} pop={k >= props.lives && k < from} />
+    <span class={`nl-lives${props.of > 3 ? " nl-lives-nine" : ""}`} id={props.id} role="img" aria-label={props.lives === 1 ? "1 life left" : `${props.lives} lives left`}>
+      {Array.from({ length: props.of }, (_, k) => (
+        <CatHead key={k} lost={k >= props.lives} pop={k >= props.lives && k < from} small={props.of > 3} />
       ))}
     </span>
   );
@@ -132,6 +147,7 @@ function label(v: View, i: number): string {
   const where = `Row ${Math.floor(i / 9) + 1}, column ${(i % 9) + 1}`;
   const d = shown(v, i);
   if (d === 0) {
+    if (v.pencil[i]) return `${where}, pencil ${v.pencil[i]}`;
     const notes = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => hasNote(v, i, n));
     return notes.length ? `${where}, notes ${notes.join(" ")}` : `${where}, empty`;
   }
@@ -150,7 +166,7 @@ const keepFocus = (e: MouseEvent): void => e.preventDefault();
  * between cells and no cell's `tabIndex` ever changes: either makes the browser lay out the whole
  * page, a frame's budget on its own. Without `onTap` it is a picture (the TV).
  */
-export function NineLivesGrid(props: { view: View; solved?: boolean; onTap?: (cell: number) => void; onKey?: (e: KeyboardEvent) => void }) {
+export function NineLivesGrid(props: { view: View; solved?: boolean; onTap?: (cell: number) => void; onKey?: (e: KeyboardEvent) => void; onGone?: (cell: number) => void }) {
   const { view: v } = props;
   const sel = v.selected;
   const same = sel !== null && v.cells[sel] !== 0 ? v.cells[sel] : 0;
@@ -170,17 +186,22 @@ export function NineLivesGrid(props: { view: View; solved?: boolean; onTap?: (ce
             const i = (Math.floor(box / 3) * 3 + Math.floor(k / 3)) * 9 + (box % 3) * 3 + (k % 3);
             const d = shown(v, i);
             const kind = d !== 0 ? kindOf(v, i) : null;
-            const wiggle = v.clashes.has(i) || (kind === "clash" && v.missed?.cell === i);
-            const classes = ["nl-cell", lit(sel, i) ? "nl-lit" : "", sel === i ? "nl-selected" : "", d && d === same && sel !== i ? "nl-same" : ""];
+            // A wrong number (lives): it shakes, shows a moment and leaves by itself (`nl-leaving`).
+            const leaving = kind === "clash" && v.cells[i] === 0 && props.onTap !== undefined;
+            const wiggle = v.clashes.has(i);
+            const classes = ["nl-cell", lit(sel, i) ? "nl-lit" : "", sel === i ? "nl-selected" : "", d === 0 && v.pencil[i] ? "nl-pencilled" : "", d && d === same && sel !== i ? "nl-same" : ""];
             const content =
               kind !== null ? (
                 <span
-                  class={`nl-tile-wrap${v.placed?.cell === i && kind !== "clash" ? " nl-pop" : ""}${wiggle ? " nl-wiggle" : ""}${kind === "answer" ? " nl-fill" : ""}`}
-                  key={kind === "answer" ? "a" : wiggle ? `c${v.clashBump}` : v.placed?.cell === i ? `${kind === "pending" ? "q" : "p"}${v.placed.count}` : "t"}
+                  class={`nl-tile-wrap${v.placed?.cell === i && kind !== "clash" ? " nl-pop" : ""}${wiggle ? " nl-wiggle" : ""}${kind === "answer" ? " nl-fill" : ""}${leaving ? " nl-leaving" : ""}`}
+                  onAnimationEnd={leaving ? (e) => e.animationName.startsWith("nl-leave") && props.onGone?.(i) : undefined}
+                  key={kind === "answer" ? "a" : leaving ? `w${d}` : wiggle ? `c${v.clashBump}` : v.placed?.cell === i ? `${kind === "pending" ? "q" : "p"}${v.placed.count}` : "t"}
                   style={{ "--nl-wave": `${(Math.floor(i / 9) + (i % 9)) * 35}ms` }}
                 >
                   <PawTile digit={d} kind={kind} />
                 </span>
+              ) : v.pencil[i] ? (
+                <PencilDigit digit={v.pencil[i]} />
               ) : v.notes[i] ? (
                 <span class="nl-notes" aria-hidden="true">
                   {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
