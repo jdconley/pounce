@@ -12,8 +12,11 @@ import type { BoardState, MoveReveal, Puzzle } from "./model";
 import type { DailyGame, DailyGameScreenProps } from "../host";
 import type { NineLivesMove } from "@pounce/play-api/daily/nine-lives/grid";
 
-/** What a hint reveals: cell `i` holds `d` (the server's `nineLives.hint`). A move's: `MoveReveal`. */
-export type Reveal = { i: number; d: number } | MoveReveal;
+/**
+ * What a hint reveals: cell `i` holds `d` (the server's `nineLives.hint`), and under nine the lives
+ * left after it. A move's: `MoveReveal`.
+ */
+export type Reveal = { i: number; d: number; lives?: number } | MoveReveal;
 
 type Props = DailyGameScreenProps<Puzzle, BoardState, NineLivesMove, Reveal>;
 

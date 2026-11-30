@@ -3,13 +3,15 @@
  * Each change is a pure function returning the next view and the move to send, if any. The rules
  * come from the server's own `grid.ts` (light: no maker, solver or grader on this thread).
  *
- * Two sets of rules (docs/daily-protocol.md "## Nine Lives"), fixed per run when it starts:
+ * Three sets of rules (docs/daily-protocol.md "## Nine Lives"), fixed per run when it starts:
  *
- * - **Lives** (`state.rules === "lives"`, every run the web starts now): three lives and three
+ * - **Nine** (`state.rules === "nine"`, every run the web starts now): nine lives. A wrong number
+ *   costs one and a hint costs one; a hint never takes the last. Checked as under lives.
+ * - **Lives** (`"lives"`, a run an app from 2026-11-26 started): three lives and three free
  *   hints. A set shows at once and waits for the server's answer (`pending`); a right digit then
  *   stays and locks, a wrong one comes off the server's board (`wrongAt`), shows red in its cell
- *   (`wrong`) and costs a life. Erase clears a wrong digit here, never on the server. The third
- *   wrong number fills in the solution (`solution`).
+ *   (`wrong`) and costs a life. Erase clears a wrong digit here, never on the server. The last
+ *   life's wrong number fills in the solution (`solution`).
  * - **The first rules** (a run an older app started): any digit anywhere, clashes, "Not quite" on
  *   a full grid with a mistake, unlimited hints. `lives` and `hintsLeft` are null.
  */
@@ -20,11 +22,13 @@ export type Puzzle = { givens: number[] };
 /** A wrong number the server took a life for. */
 export type Wrong = { i: number; d: number };
 
-/** The server's public state: the first rules' two fields, and the lives rules' extra ones. */
+export type Rules = "first" | "lives" | "nine";
+
+/** The server's public state: the first rules' two fields, and the lives and nine rules' extra ones. */
 export type BoardState = {
   cells: number[];
   hinted: number[];
-  rules?: "lives";
+  rules?: string;
   lives?: number;
   hintsLeft?: number;
   /** Every wrong number entered, in order. Never in `cells`. */
@@ -34,15 +38,17 @@ export type BoardState = {
 };
 
 /**
- * What a moves answer reveals under the lives rules: one per wrong set. The one that leaves no
+ * What a moves answer reveals under the lives and nine rules: one per wrong set. The one that leaves no
  * lives also carries the solution.
  */
 export type MoveReveal = { k: "wrong"; i: number; d: number; lives: number; solution?: number[] };
 
-export const LIVES = 3;
+/** Lives a run starts with, and the heads its row draws. */
+export const LIVES = { first: 0, lives: 3, nine: 9 } as const;
 export const HINTS = 3;
 
 export type View = {
+  rules: Rules;
   givens: number[];
   cells: number[];
   hinted: number[];
@@ -59,7 +65,7 @@ export type View = {
   notQuiteBump: number;
   /** Lives left, or null under the first rules. */
   lives: number | null;
-  /** Hints left, or null under the first rules (unlimited). */
+  /** Hints left, or null under the first rules (unlimited) and nine (they cost lives). */
   hintsLeft: number | null;
   /** The wrong digit shown in each cell, 0 for none (lives). Not on the server's board. */
   wrong: number[];
@@ -75,7 +81,10 @@ export type View = {
 
 export type Step = { view: View; move?: NineLivesMove };
 
+/** The rules that check each set: lives and nine. */
 export const hasLives = (v: View): boolean => v.lives !== null;
+/** The nine rules: a hint costs a life. */
+export const hintCostsLife = (v: View): boolean => v.rules === "nine";
 /** Out of lives: the solution is on the board. */
 export const isOut = (v: View): boolean => v.solution !== null;
 export const isLocked = (v: View, cell: number): boolean =>
@@ -93,24 +102,29 @@ export const countOf = (v: View, digit: number): number => v.cells.filter((d) =>
 export const isDone = (v: View, digit: number): boolean =>
   countOf(v, digit) >= 9 && ![...v.clashes].some((i) => v.cells[i] === digit);
 export const hasNote = (v: View, cell: number, digit: number): boolean => (v.notes[cell]! & (1 << (digit - 1))) !== 0;
-/** The hint button has nothing left to give. */
-export const hintsSpent = (v: View): boolean => v.hintsLeft === 0;
+/** The hint button has nothing left to give: no hints, or (nine) only the last life. */
+export const hintsSpent = (v: View): boolean => (hintCostsLife(v) ? v.lives! <= 1 : v.hintsLeft === 0);
 
 const bit = (d: number): number => 1 << (d - 1);
 
-/** The lives rules' fields from the server's state; the first rules' when it has none. */
-function livesOf(state: BoardState | undefined): Pick<View, "lives" | "hintsLeft" | "wrong" | "tried" | "solution"> {
+/** The rules a state plays. A name a newer server gave plays as nine, the newest rules here. */
+const rulesOf = (state: BoardState | undefined): Rules => (state?.rules === undefined ? "first" : state.rules === "lives" ? "lives" : "nine");
+
+/** The lives and nine rules' fields from the server's state; the first rules' when it has none. */
+function livesOf(state: BoardState | undefined): Pick<View, "rules" | "lives" | "hintsLeft" | "wrong" | "tried" | "solution"> {
   const wrong = new Array<number>(N).fill(0);
   const tried = new Array<number>(N).fill(0);
-  if (state?.rules !== "lives") return { lives: null, hintsLeft: null, wrong, tried, solution: null };
+  const rules = rulesOf(state);
+  if (state === undefined || rules === "first") return { rules: "first", lives: null, hintsLeft: null, wrong, tried, solution: null };
   for (const w of state.wrong ?? []) {
     tried[w.i] = tried[w.i]! | bit(w.d);
     // The latest wrong number in a cell still open shows there.
     if (state.cells[w.i] === 0) wrong[w.i] = w.d;
   }
   return {
-    lives: state.lives ?? LIVES,
-    hintsLeft: state.hintsLeft ?? HINTS,
+    rules,
+    lives: state.lives ?? LIVES[rules],
+    hintsLeft: rules === "nine" ? null : (state.hintsLeft ?? HINTS),
     wrong,
     tried,
     solution: state.solution ? [...state.solution] : null,
@@ -220,7 +234,7 @@ export function wrongAt(v: View, r: { i: number; d: number; lives: number }): Vi
     wrong,
     tried,
     pending: v.pending.filter((i) => i !== r.i),
-    lives: Math.max(0, r.lives),
+    lives: Math.max(0, Math.min(v.lives ?? r.lives, r.lives)),
     missed: { cell: r.i, count: (v.missed?.count ?? 0) + 1 },
     clashBump: v.clashBump + 1,
   };
@@ -231,13 +245,18 @@ export function revealSolution(v: View, cells: number[]): View {
   return { ...v, solution: [...cells], pending: [], selected: null, lives: 0 };
 }
 
-/** The server's hint filled `i` with `d`. */
-export function reveal(v: View, r: { i: number; d: number }): View {
+/**
+ * The server's hint filled `i` with `d`. Under nine it cost a life: `r.lives` is what was left
+ * after it. Said twice, or late, it never counts again.
+ */
+export function reveal(v: View, r: { i: number; d: number; lives?: number }): View {
+  const cost = v.hinted.includes(r.i) ? 0 : 1;
+  const lives = hintCostsLife(v) ? Math.max(0, Math.min(v.lives!, r.lives ?? v.lives! - cost)) : v.lives;
   const next = applyReveal({ cells: v.cells, hinted: v.hinted }, r);
   const wrong = [...v.wrong];
   wrong[r.i] = 0;
   const hintsLeft = v.hintsLeft === null ? null : Math.max(0, v.hintsLeft - 1);
-  const out = { ...v, cells: next.cells, hinted: next.hinted, selected: r.i, wrong, hintsLeft, pending: v.pending.filter((i) => i !== r.i) };
+  const out = { ...v, cells: next.cells, hinted: next.hinted, selected: r.i, wrong, hintsLeft, lives, pending: v.pending.filter((i) => i !== r.i) };
   return placed(out, r.i, r.d);
 }
 

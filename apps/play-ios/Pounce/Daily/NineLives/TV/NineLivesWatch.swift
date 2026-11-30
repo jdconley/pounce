@@ -3,7 +3,8 @@ import SwiftUI
 
 /// A Nine Lives run as a TV shows it while someone plays (spec §8): the server's board, read only.
 /// No selection and no notes: those stay on the phone. The puzzle's givens draw white. Under the
-/// lives rules, beside the quilt: the lives left as cat heads and the hints left, and in the quilt
+/// nine rules, beside the quilt: the lives left, as cat heads and in words (under the older lives
+/// rules, three heads and the hints left), and in the quilt
 /// each cell's last wrong number while the cell is still empty; out of lives, the solution. SwiftUI
 /// and PounceKit only, and nothing from the play screen: the TV builds this folder (`NineLives/TV`).
 struct NineLivesWatch: DailyWatchView {
@@ -85,17 +86,25 @@ struct NineLivesWatch: DailyWatchView {
     }
 
     @ViewBuilder private func counters(_ board: NineLivesBoard, stacked: Bool) -> some View {
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: 40)) : AnyLayout(HStackLayout(spacing: 72))
+        let nine = board.hintCostsLife
+        // Nine heads stack three by three beside the quilt, and make a row above the words under it.
+        let layout =
+            stacked ? AnyLayout(VStackLayout(spacing: 40))
+            : nine ? AnyLayout(VStackLayout(spacing: 24)) : AnyLayout(HStackLayout(spacing: 72))
         layout {
-            LivesRow(left: board.lives, size: 104)
+            LivesRow(left: board.lives, of: board.rules.lifeCount, size: nine && !stacked ? 78 : 104, stacked: nine && stacked)
                 .animation(.spring(duration: 0.4, bounce: 0.5), value: board.lives)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("Lives", comment: "TV: Nine Lives' lives left"))
-                .accessibilityValue(Text("\(board.lives) of \(NineLivesRules.lifeCount)", comment: "TV: lives left, e.g. 2 of 3"))
+                .accessibilityLabel(Text("Lives left", comment: "TV: Nine Lives' lives left"))
+                .accessibilityValue(Text("\(board.lives) of \(board.rules.lifeCount)", comment: "TV: lives left, e.g. 8 of 9"))
                 .accessibilityIdentifier("nine-lives-watch-lives")
             if board.isOutOfLives {
                 OutlinedText(String(localized: "Out of lives", comment: "TV: a watched Nine Lives run, out of lives"), size: 60, width: 5)
                     .accessibilityIdentifier("nine-lives-watch-out")
+            } else if nine {
+                OutlinedText(Self.livesWords(board.lives), size: 56, width: 5)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("nine-lives-watch-left")
             } else {
                 OutlinedText(Self.hintsWords(board.hintsLeft), size: 56, fill: board.hintsLeft > 0 ? Palette.yellow : .white, width: 5)
                     .opacity(board.hintsLeft > 0 ? 1 : 0.6)
@@ -103,6 +112,13 @@ struct NineLivesWatch: DailyWatchView {
             }
         }
         .compositingGroup()
+    }
+
+    /// "9 lives left", "1 life left".
+    static func livesWords(_ left: Int) -> String {
+        left == 1
+            ? String(localized: "1 life left", comment: "TV: Nine Lives, one life left")
+            : String(localized: "\(left) lives left", comment: "TV: Nine Lives, lives left, e.g. 8 lives left")
     }
 
     /// "2 hints left", "1 hint left", "No hints left".

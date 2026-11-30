@@ -3,22 +3,23 @@
  * Daily Dish host draws everything else (the bar, the clock, give up, the end).
  *
  * The status row between the quilt and the keys (beside the quilt on wide screens, above the keys)
- * holds the lives (three cats' heads) and, in the same room, the one line the board ever says:
- * "Out of lives", or "Not quite" for a run on the first rules. Hints left ride on the Hint button.
+ * holds the lives (nine cats' heads, or three on the older lives rules) and, in the same room, the
+ * one line the board ever says: "Out of lives", or "Not quite" for a run on the first rules. The
+ * Hint button shows what a hint costs: a cat's head (nine), or the hints left (lives).
  */
 import { useEffect, useState } from "preact/hooks";
 
 import { buzz } from "../../lib/haptics";
 import { play } from "../../lib/sound";
-import { learnTip, Tip, tipLearned, useTipsVersion } from "../../ui/common";
+import { learnTip, Tip, useTipsVersion } from "../../ui/common";
 
-import { Lives, NineLivesGrid, PawDefs, PawTile } from "./grid";
+import { LifeIcon, Lives, NineLivesGrid, PawDefs, PawTile } from "./grid";
 import {
   adopt,
   answered,
   erase,
   hasLives,
-  HINTS,
+  hintCostsLife,
   hintsSpent,
   isDone,
   isOut,
@@ -43,11 +44,9 @@ import type { NineLivesDriver } from "./local";
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
-/** The first life lost, and the first hint used (lives rules): one tip each, once. */
-const LIVES_TIP = "nine-lives.lives";
-const LIVES_TIP_TEXT = "Wrong numbers cost a life.";
-const HINTS_TIP = "nine-lives.hints";
-const HINTS_TIP_TEXT = "Three hints a day.";
+/** The first life gone, to a miss or a hint (the nine rules): one tip, once. */
+const COST_TIP = "nine-lives.cost";
+const COST_TIP_TEXT = "A miss or a hint costs a life.";
 
 /**
  * `playing` false: the run has ended (the host keeps the board up under its end screen), so the
@@ -60,12 +59,14 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
   const solved = isSolved(view);
   const out = isOut(view);
   const lives = hasLives(view);
+  const nine = hintCostsLife(view);
+  const lost = nine && view.lives! < LIVES.nine;
   const live = (props.playing ?? true) && !solved && !out;
 
   // The server's board wins when it replaces ours.
   useEffect(() => props.driver.resyncs?.((state) => setView((v) => adopt(v, state))), [props.driver]);
 
-  // Lives: the server calls a number wrong (a life goes); the last life brings the solution.
+  // Lives and nine: the server calls a number wrong (a life goes); the last life brings the solution.
   useEffect(
     () =>
       props.driver.reveals?.((r) => {
@@ -85,7 +86,7 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
       if (lives) {
         // Every set goes at once: its answer (right, or a life) is what the board waits for.
         void Promise.resolve(props.driver.send(m, true)).then(() => setView((v) => answered(v, m)));
-        if (view.lives! < LIVES) learnTip(LIVES_TIP);
+        if (lost) learnTip(COST_TIP);
         play("tick", 0.5);
         buzz("tap");
       } else {
@@ -128,11 +129,18 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
 
   const askHint = async (): Promise<void> => {
     if (asking || !live || hintsSpent(view)) return;
-    if (view.hintsLeft !== null && view.hintsLeft < HINTS) learnTip(HINTS_TIP);
+    if (lost) learnTip(COST_TIP);
     setAsking(true);
     try {
       const r = await props.driver.hint();
-      if (r) setView((v) => reveal(v, r));
+      if (r) {
+        setView((v) => reveal(v, r));
+        if (nine) {
+          // A life goes, as it does for a miss: the head pops off the row.
+          play("nope", 0.6);
+          buzz("nope");
+        }
+      }
     } finally {
       setAsking(false);
     }
@@ -140,8 +148,6 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
 
   const message = out ? "Out of lives" : notQuite(view) ? "Not quite" : "";
   const spent = hintsSpent(view);
-  const livesTip = lives && live && view.lives! < LIVES;
-  const hintsTip = lives && live && !spent && view.hintsLeft! < HINTS && !(livesTip && !tipLearned(LIVES_TIP));
 
   return (
     <div class={`nl-play${lives ? " nl-has-lives" : ""}`}>
@@ -152,7 +158,7 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
         </div>
         <div class="nl-side">
           <div class={`nl-status${message ? " nl-saying" : ""}`}>
-            {lives ? <Lives id="nl-lives" lives={view.lives!} /> : null}
+            {lives ? <Lives id="nl-lives" lives={view.lives!} of={LIVES[view.rules]} /> : null}
             <div class={`nl-not-quite${message ? " nl-show" : ""}`} key={out ? "out" : view.notQuiteBump} role="status" aria-live="polite">
               {message}
             </div>
@@ -193,10 +199,11 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
               id="nl-hint"
               class={`btn small magenta nl-hint${spent ? " nl-spent" : ""}`}
               disabled={asking || !live || spent}
-              aria-label={view.hintsLeft === null ? "Hint" : `Hint, ${view.hintsLeft} left`}
+              aria-label={nine ? "Hint, costs a life" : view.hintsLeft === null ? "Hint" : `Hint, ${view.hintsLeft} left`}
               onClick={() => void askHint()}
             >
               Hint{" "}
+              {nine ? <LifeIcon /> : null}
               {view.hintsLeft === null ? null : (
                 <span class="nl-hints-left" aria-hidden="true">
                   {view.hintsLeft}
@@ -206,8 +213,7 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
           </div>
         </div>
       </div>
-      <Tip id={LIVES_TIP} anchor="nl-lives" text={LIVES_TIP_TEXT} show={livesTip} />
-      <Tip id={HINTS_TIP} anchor="nl-hint" text={HINTS_TIP_TEXT} show={hintsTip} />
+      <Tip id={COST_TIP} anchor="nl-lives" text={COST_TIP_TEXT} show={lost && live} />
     </div>
   );
 }

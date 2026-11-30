@@ -17,7 +17,7 @@
  *   No timer counts it: two timestamps do, read when asked. When it pauses, an empty batch tells
  *   the server the time since the last call, so none is lost.
  * - The rules: a game with more than one set asks for the ones this player plays at start
- *   (`startBody`: Nine Lives' lives). The server fixes them at the run's first start.
+ *   (`startBody`: Nine Lives' nine lives). The server fixes them at the run's first start.
  *
  * Network calls are fetches (never blocking); timers live here, in net code, never in screens.
  */
@@ -40,7 +40,7 @@ export type StartAnswer<P = unknown, S = unknown> = {
   hints: number;
   result: DailyResult | null;
   closesAt: number;
-  /** What one hint adds to the time: 30 s, or 0 under Nine Lives' lives. Older servers: missing. */
+  /** What one hint adds to the time: 30 s, or 0 under Nine Lives' lives and nine rules. Older servers: missing. */
   hintMs?: number;
   /** The run's active time so far. Older servers: missing (count from `startedAt`). */
   activeMs?: number;
@@ -125,10 +125,11 @@ export const dailyPath = (path: string, person: string): string => `${path}${pat
 export const HINT_MS = 30_000;
 
 /**
- * The start's body: the rules this player plays, for a game with more than one set. Nine Lives:
- * three lives and three free hints (docs/daily-protocol.md "## Nine Lives"). Every other game: none.
+ * The start's body: the newest rules this player plays, for a game with more than one set. Nine
+ * Lives: nine lives, and a miss or a hint costs one (docs/daily-protocol.md "## Nine Lives"). Every
+ * other game: none.
  */
-export const startBody = (game: DailyGameId): { rules: string } | undefined => (game === "nine-lives" ? { rules: "lives" } : undefined);
+export const startBody = (game: DailyGameId): { rules: string } | undefined => (game === "nine-lives" ? { rules: "nine" } : undefined);
 const MAX_BATCH = 100;
 const BACKOFF = [250, 500, 1000, 2000, 4000];
 const TOO_SOON_MS = 500;

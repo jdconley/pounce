@@ -176,9 +176,9 @@ This replaces the three lives and three separate hints below; everything else th
 ##### Nine Lives: lives and hints
 
 *Added 2026-11-26; its three lives and three hints replaced 2026-11-30 by
-[nine lives](#nine-lives-nine-lives), and still played by runs an older app starts. This replaces the first rules: no check against the solution, a clash shown
-only against the visible rule, "Not quite" on a full grid with a mistake, and a hint that filled a
-cell and added 30 seconds.*
+[nine lives](#nine-lives-nine-lives), and still played by runs an older app starts. This replaces
+the first rules: no check against the solution, a clash shown only against the visible rule, "Not
+quite" on a full grid with a mistake, and a hint that filled a cell and added 30 seconds.*
 
 - **What "wrong" means.** The first rules had no "wrong": the server never compared a cell with
   the solution, the board showed only clashes (a digit repeated in a row, column or box), and a full

@@ -97,7 +97,7 @@ enum DailyFixtures {
         #expect(try json(active) == (try DailyFixtures.decode(DailyJSON.self, "client", "movesActive")))
         #expect(try json(DailyHintBody(hints: 0, activeMs: 31_000)) == (try DailyFixtures.decode(DailyJSON.self, "client", "hintActive")))
         #expect(try json(DailyGiveUpBody(activeMs: 95_500)) == (try DailyFixtures.decode(DailyJSON.self, "client", "giveUpActive")))
-        #expect(try json(["rules": DailyCatalog.nineLives.rules]) == (try DailyFixtures.decode(DailyJSON.self, "client", "startLives")))
+        #expect(try json(["rules": DailyCatalog.nineLives.rules]) == (try DailyFixtures.decode(DailyJSON.self, "client", "startNine")))
     }
 
     @Test func activeTimeAndPercentDecode() throws {
@@ -163,7 +163,7 @@ enum DailyFixtures {
         #expect(DailyCatalog.boxFort.line(r(.done, points: 1240)) == "Box Fort 12: 1,240 points")
         #expect(DailyCatalog.sniff.short(r(.solved, guesses: 3)) == "3/6")
         // A run that didn't finish says how far it got (spec §6, "Ranking"); the share line also
-        // says how it ended: Nine Lives' third wrong number is "Out of lives".
+        // says how it ended: Nine Lives' last life is "Out of lives".
         func unfinished(_ outcome: DailyOutcome, percent: Int?, progress: Double = 0.4) -> DailyResult {
             DailyResult(game: "x", date: "d", number: 12, outcome: outcome, timeMs: 1, progress: progress, percent: percent)
         }
@@ -177,7 +177,7 @@ enum DailyFixtures {
         #expect(DailyCatalog.nineLives.ending(r(.solved)) == nil)
         #expect(DailyCatalog.nineLives.spoken(unfinished(.missed, percent: 62)) == "Out of lives, 62%")
         #expect(DailyCatalog.nineLives.spoken(r(.solved)) == "4:07")
-        #expect(DailyCatalog.nineLives.rules == "lives" && DailyCatalog.sniff.rules == nil)
+        #expect(DailyCatalog.nineLives.rules == "nine" && DailyCatalog.sniff.rules == nil)
     }
 
     @Test func startReadsHintMsLeniently() throws {
@@ -197,10 +197,10 @@ enum DailyFixtures {
     }
 
     @Test func startAsksForRulesInItsBody() throws {
-        // The body the client sends: `{ "rules": "lives" }`, or none.
+        // The body the client sends: `{ "rules": "nine" }`, or none.
         let body: [String: String]? = DailyCatalog.nineLives.rules.map { ["rules": $0] }
         let encoder = JSONEncoder()
-        #expect(String(data: try encoder.encode(body), encoding: .utf8) == #"{"rules":"lives"}"#)
+        #expect(String(data: try encoder.encode(body), encoding: .utf8) == #"{"rules":"nine"}"#)
         #expect(DailyCatalog.boxFort.rules == nil)
     }
 }

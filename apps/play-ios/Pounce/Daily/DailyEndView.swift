@@ -66,7 +66,7 @@ struct DailyEndView: View {
         case .done: String(localized: "Fort done", comment: "Daily end: Box Fort's run ended")
         case .missed:
             game.id == DailyCatalog.nineLives.id
-                ? String(localized: "Out of lives", comment: "Daily end: Nine Lives' third wrong number")
+                ? String(localized: "Out of lives", comment: "Daily end: Nine Lives' last life")
                 : String(localized: "Missed", comment: "Daily end: Sniff's six guesses ran out")
         case .gaveUp: String(localized: "Gave up", comment: "Daily end: the player gave up")
         case .closed: String(localized: "Out of time", comment: "Daily end: the day ended first")

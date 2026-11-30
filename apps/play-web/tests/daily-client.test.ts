@@ -277,8 +277,8 @@ describe("the run session", () => {
     expect(run.elapsedMs()).toBe(7000);
   });
 
-  test("Nine Lives asks for the lives rules at start, and on a resync; no other game does", async () => {
-    expect(startBody("nine-lives")).toEqual({ rules: "lives" });
+  test("Nine Lives asks for nine lives at start, and on a resync; no other game does", async () => {
+    expect(startBody("nine-lives")).toEqual({ rules: "nine" });
     for (const g of ["sniff", "cat-nap", "box-fort", "test"] as const) expect(startBody(g)).toBeUndefined();
     const calls: Call[] = [];
     const call = async (method: string, path: string, body?: unknown) => {
@@ -288,11 +288,11 @@ describe("the run session", () => {
     const run = (await startRun("nine-lives", "pe_1", call))!;
     await startRun("sniff", "pe_1", call);
     expect(calls).toEqual([
-      { method: "POST", path: "/v1/daily/nine-lives/start?person=pe_1", body: { rules: "lives" } },
+      { method: "POST", path: "/v1/daily/nine-lives/start?person=pe_1", body: { rules: "nine" } },
       { method: "POST", path: "/v1/daily/sniff/start?person=pe_1", body: undefined },
     ]);
     expect(run.game).toBe("nine-lives");
-    // A stale batch resyncs with the same body (the server ignores it after the first start).
+    // A stale batch resyncs with the same body (it plays the run's own rules).
     const nl = { ...START, game: "nine-lives" as const };
     const r = setup([{ ok: false, error: "stale", at: 0, seq: 0 }, nl], nl);
     void r.run.send(step(1), { urgent: true });
@@ -301,7 +301,7 @@ describe("the run session", () => {
     await flush();
     expect(r.calls.map((c) => [c.path.split("?")[0], c.body])).toEqual([
       [`/v1/daily/runs/${"R".repeat(43)}/moves`, { from: 0, moves: [step(1)] }],
-      ["/v1/daily/nine-lives/start", { rules: "lives" }],
+      ["/v1/daily/nine-lives/start", { rules: "nine" }],
     ]);
   });
 

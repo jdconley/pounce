@@ -343,14 +343,14 @@ final class ManualTimer: DailyTimer {
         }
     }
 
-    @Test func nineLivesAsksForLivesAtStartAndOnAResync() async {
+    @Test func nineLivesAsksForNineLivesAtStartAndOnAResync() async {
         let fake = FakeDaily()
         await fake.script([.success(.refused(.illegal, at: 0, seq: 0))])
         let s = try? await DailyRunSession.begin(game: "nine-lives", service: fake, person: nil)
-        #expect(s?.rules == "lives")
+        #expect(s?.rules == "nine")
         await s?.send(move: Step(n: 1), urgent: true)
         await s?.flush()
-        #expect(await fake.startRules == ["lives", "lives"])
+        #expect(await fake.startRules == ["nine", "nine"])
         // A game with one set of rules sends no body.
         _ = try? await DailyRunSession.begin(game: "sniff", service: fake, person: nil)
         #expect(await fake.startRules.last == .some(nil))

@@ -9,7 +9,7 @@ import client from "../../play-api/fixtures/daily/protocol/client.json";
 import http from "../../play-api/fixtures/daily/protocol/http.json";
 import nl from "../../play-api/fixtures/daily/protocol/nine-lives.json";
 import { Run, startBody, type StartAnswer } from "../src/daily/client";
-import { hasLives, isOut, reveal, revealSolution, start, wrongAt, type BoardState, type MoveReveal, type Puzzle } from "../src/daily/nine-lives/model";
+import { hasLives, hintsSpent, isOut, reveal, revealSolution, start, wrongAt, type BoardState, type MoveReveal, type Puzzle } from "../src/daily/nine-lives/model";
 
 import { Clock, flush } from "./fake-socket";
 
@@ -41,7 +41,7 @@ describe("Nine Lives' lives rules, as the server sends them", () => {
     const v = start(lives.puzzle, lives.state);
     expect([v.lives, v.hintsLeft]).toEqual([3, 3]);
     expect(lives.hintMs).toBe(0);
-    expect(startBody("nine-lives")).toEqual(client.startLives);
+    expect(startBody("nine-lives")).toEqual(client.startNine);
   });
 
   test("a wrong number and a hint, played on, read the same as the resumed run", () => {
@@ -83,6 +83,32 @@ describe("Nine Lives' lives rules, as the server sends them", () => {
     // The resumed clock: its active time, and free hints.
     expect(nlStart(nl.resumed).activeMs).toBe(35_000);
     expect(runOf(nl.resumed, []).run.elapsedMs()).toBe(35_000);
+  });
+});
+
+describe("Nine Lives' nine rules, as the server sends them", () => {
+  test("nine lives, a miss and a hint, played on, read the same as the resumed run", () => {
+    const s = nlStart(nl.nineStart);
+    let v = start(s.puzzle, s.state);
+    expect([v.rules, v.lives, v.hintsLeft, s.hintMs]).toEqual(["nine", 9, null, 0]);
+    for (const r of nl.nineMovesWrong.reveals as MoveReveal[]) v = wrongAt(v, r);
+    expect(v.lives).toBe(8);
+    v = reveal(v, nl.nineHint.reveals[0] as { i: number; d: number; lives: number });
+    const back = start(nlStart(nl.nineResumed).puzzle, nlStart(nl.nineResumed).state);
+    expect([v.lives, back.lives]).toEqual([7, 7]);
+    expect(v.wrong).toEqual(back.wrong);
+    expect(v.hinted).toEqual(back.hinted);
+  });
+
+  test("on the last life a hint is refused; the last miss brings the solution", async () => {
+    const { run } = runOf(nl.nineResumed, [nl.nineHintRefused]);
+    expect(await run.hint()).toBeNull();
+    const [last] = nl.nineMovesOutOfLives.reveals as MoveReveal[];
+    expect(last).toMatchObject({ lives: 0 });
+    const out = nlStart(nl.nineResumedOutOfLives);
+    const back = start(out.puzzle, out.state);
+    expect([isOut(back), hintsSpent(back), back.lives]).toEqual([true, true, 0]);
+    expect(back.solution).toEqual(last!.solution);
   });
 });
 

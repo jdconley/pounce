@@ -4,7 +4,7 @@
  */
 import { useRef } from "preact/hooks";
 
-import { hasNote, LIVES, type View } from "./model";
+import { hasNote, type View } from "./model";
 
 import "./nine-lives.css";
 
@@ -36,6 +36,7 @@ export function PawDefs() {
             ["answer", "#f3ecff", "#ddccff", "#c9b3ff"],
             ["pending", "#7a5cc0", "#5b3f9e", "#4a3089"],
             ["cat", "#ff9ad8", "#ff4fb8", "#e8399f"],
+            ["cost", "#fff1b8", "#ffd21f", "#ffb71a"],
           ] as const
         ).map(([kind, top, mid, bottom]) => (
           <linearGradient id={`nl-face-${kind}`} key={kind} x1="0" y1="0" x2="0" y2="1">
@@ -60,6 +61,21 @@ export function PawTile(props: { digit: number; kind: TileKind; hollow?: boolean
       </svg>
       <span class="nl-digit">{props.digit}</span>
     </span>
+  );
+}
+
+/** A cat's head alone: what a hint costs, on its button. */
+export function LifeIcon() {
+  return (
+    <svg viewBox="0 0 42 40" class="nl-cat nl-cost" aria-hidden="true">
+      <use href="#nl-cat-head" class="nl-cat-rim" />
+      <use href="#nl-cat-head" class="nl-cat-face" fill="url(#nl-face-cost)" />
+      <g class="nl-cat-eyes">
+        <ellipse cx="15" cy="22" rx="3" ry="3.8" />
+        <ellipse cx="27" cy="22" rx="3" ry="3.8" />
+        <path d="M18 27.5h6L21 30.5Z" />
+      </g>
+    </svg>
   );
 }
 
@@ -94,14 +110,14 @@ function CatHead(props: { lost: boolean; pop: boolean }) {
 }
 
 /**
- * Lives left, as three cats' heads (the lives rules). Only a life lost while it's on screen pops:
+ * Lives left, as cats' heads: nine, in threes (the nine rules), or three (lives). Only a life lost while it's on screen pops:
  * the ones lost before it opened are ghosts from the start.
  */
-export function Lives(props: { lives: number; id?: string }) {
+export function Lives(props: { lives: number; of: number; id?: string }) {
   const from = useRef(props.lives).current;
   return (
-    <span class="nl-lives" id={props.id} role="img" aria-label={props.lives === 1 ? "1 life left" : `${props.lives} lives left`}>
-      {Array.from({ length: LIVES }, (_, k) => (
+    <span class={`nl-lives${props.of > 3 ? " nl-lives-nine" : ""}`} id={props.id} role="img" aria-label={props.lives === 1 ? "1 life left" : `${props.lives} lives left`}>
+      {Array.from({ length: props.of }, (_, k) => (
         <CatHead key={k} lost={k >= props.lives} pop={k >= props.lives && k < from} />
       ))}
     </span>

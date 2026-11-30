@@ -7,8 +7,8 @@ import SwiftUI
 struct NineLivesDaily: DailyGameView {
     nonisolated static let game = DailyCatalog.nineLives
 
-    /// What the server reveals: a hint's cell, and under the lives rules a wrong number (the last
-    /// one with the solution). PounceKit, `NineLivesReveal`.
+    /// What the server reveals: a hint's cell, and under the lives and nine rules a wrong number
+    /// (the last one with the solution). PounceKit, `NineLivesReveal`.
     typealias Reveal = NineLivesReveal
 
     /// Out of lives, the board fills in the solution under "Out of lives" before the end screen.
@@ -59,7 +59,7 @@ final class NineLivesSessionDriver: NineLivesDriver {
         queue.yield((move, urgent))
     }
 
-    /// A set under the lives rules: sent at once (everything waiting goes with it), and the
+    /// A set under the lives and nine rules: sent at once (everything waiting goes with it), and the
     /// server's verdict read from its batch's reveals.
     func check(cell: Int, digit: Int) async -> NineLivesCheck {
         switch await session.play(NineLivesMove.set(cell: cell, digit: digit), revealing: NineLivesReveal.self) {
@@ -81,9 +81,9 @@ final class NineLivesSessionDriver: NineLivesDriver {
         }
     }
 
-    func hint() async -> (cell: Int, digit: Int)? {
-        guard case .hint(let cell, let digit)? = await session.hint(as: NineLivesReveal.self) else { return nil }
-        return (cell, digit)
+    func hint() async -> (cell: Int, digit: Int, lives: Int?)? {
+        guard case .hint(let cell, let digit, let lives)? = await session.hint(as: NineLivesReveal.self) else { return nil }
+        return (cell, digit, lives)
     }
 
     /// Hands each move to the session in order, for as long as the screen is up.

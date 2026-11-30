@@ -1,7 +1,7 @@
 import Observation
 import PounceKit
 
-/// The server's answer to one set under the lives rules.
+/// The server's answer to one set under the lives and nine rules.
 enum NineLivesCheck: Sendable, Equatable {
     /// The answer's digit: it stays and locks.
     case right
@@ -20,16 +20,18 @@ protocol NineLivesDriver: AnyObject {
     func send(_ move: NineLivesMove, urgent: Bool)
     /// The lives rules: a set the board already shows, sent at once; the server's verdict on it.
     func check(cell: Int, digit: Int) async -> NineLivesCheck
-    /// The server's hint: the cell it filled and its digit, or nil when there is none.
-    func hint() async -> (cell: Int, digit: Int)?
+    /// The server's hint: the cell it filled, its digit and (nine) the lives left, or nil when
+    /// there is none.
+    func hint() async -> (cell: Int, digit: Int, lives: Int?)?
 }
 
 /// One Nine Lives board on screen: the rules' board, the selection and the notes. Small state
 /// updates only; the clash scan is a fixed 81 by 20 pass (`NineLivesRulesTests.clashesAreCheap`).
 ///
-/// Under the lives rules (docs/daily-protocol.md, "## Nine Lives") a set shows at once and waits
+/// Under the lives and nine rules (docs/daily-protocol.md, "## Nine Lives") a set shows at once and waits
 /// for the server: a right digit locks, a wrong one comes out of the board and shows red in its
-/// cell until it's replaced or erased, and costs a life. Erase is the phone's own: nothing is sent.
+/// cell until it's replaced or erased, and costs a life. Under nine a hint costs one too. Erase is the
+/// phone's own: nothing is sent.
 @MainActor @Observable
 final class NineLivesModel {
     private(set) var board: NineLivesBoard
@@ -63,6 +65,10 @@ final class NineLivesModel {
 
     var lives: Bool { board.playsLives }
     var livesLeft: Int { board.lives }
+    /// Lives the run began with: the heads its row draws.
+    var livesCount: Int { board.rules.lifeCount }
+    /// The nine rules: a hint costs a life.
+    var hintCostsLife: Bool { board.hintCostsLife }
     var hintsLeft: Int { board.hintsLeft }
     var outOfLives: Bool { board.isOutOfLives }
     var isSolved: Bool { board.looksSolved && pending.isEmpty }
@@ -70,7 +76,7 @@ final class NineLivesModel {
     var live: Bool { playing && !isSolved && !board.isOutOfLives }
     /// The first rules: full, with a clash. With one solution, that's exactly "full and wrong".
     var notQuite: Bool { !lives && board.isFull && !clashes.isEmpty }
-    /// The Hint button works: the run is on, and (lives rules) a hint is left.
+    /// The Hint button works: the run is on, and a hint is left (nine: it isn't the last life).
     var canHint: Bool { live && !asking && board.hintsAvailable }
     var selected: Int? { marks.selected }
 
@@ -134,7 +140,10 @@ final class NineLivesModel {
         asking = true
         defer { asking = false }
         guard let reveal = await driver.hint() else { return }
-        board.applyReveal(cell: reveal.cell, digit: reveal.digit)
+        let before = board.lives
+        board.applyReveal(cell: reveal.cell, digit: reveal.digit, lives: reveal.lives)
+        // The same cue as a miss: a head goes, and the row shakes.
+        if board.lives < before { livesLostBump += 1 }
         marks.wrong[reveal.cell] = nil
         marks.selected = reveal.cell
         afterPlacing(reveal.cell, digit: reveal.digit)
@@ -177,8 +186,8 @@ final class NineLivesModel {
         }
     }
 
-    /// The server's verdict on a set. It may come after the run's end (the third wrong number
-    /// ends it), so it never waits on `live`.
+    /// The server's verdict on a set. It may come after the run's end (the last life's
+    /// wrong number ends it), so it never waits on `live`.
     private func settle(_ cell: Int, _ digit: Int, _ verdict: NineLivesCheck) {
         guard pending[cell] == digit else { return }
         pending[cell] = nil

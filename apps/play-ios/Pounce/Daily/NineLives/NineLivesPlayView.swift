@@ -5,8 +5,9 @@ import SwiftUI
 /// Hint. The Daily Dish host draws everything else (the bar, the clock, give up, the end).
 ///
 /// The status line sits between the quilt and the keys, where the eye already is while playing:
-/// under the lives rules it holds the three cat heads, and "Out of lives" when the last goes; under
-/// the first rules it holds "Not quite". Hints left ride on the Hint button.
+/// under the nine rules it holds the nine cat heads (under the older lives rules, three), and "Out of
+/// lives" when the last goes; under the first rules it holds "Not quite". The Hint button carries
+/// what a hint costs: a cat head (nine), or the hints left (lives).
 struct NineLivesPlayView: View {
     @Bindable var model: NineLivesModel
     @Environment(AppModel.self) private var app: AppModel?
@@ -19,11 +20,17 @@ struct NineLivesPlayView: View {
                 // by 3 and the tools beside it.
                 let side = min(geo.size.height - 40, geo.size.width * 0.6)
                 let panel = min(340, geo.size.width - side - 76)
+                // The smallest iPad on its side is short: the keys give a little so Hint stays on
+                // screen. Nine heads in a row are lower than three big ones.
+                let nine = model.hintCostsLife
+                let status: CGFloat = nine ? 56 : 80
+                let tall = 3 * (PillSize.medium.height + 6) + 2 * 12 + status + 2 * 24
+                let keys = min(panel, max(200, geo.size.height - tall - 12))
                 HStack(spacing: 36) {
                     grid(side: side)
                     VStack(spacing: 24) {
-                        status(height: 80, heads: 60, words: 28)
-                        numberPad(columns: 3, width: panel)
+                        self.status(height: status, heads: 60, words: 28, width: panel, drop: 0)
+                        numberPad(columns: 3, width: keys)
                         tools(width: panel, stacked: true, size: .medium)
                     }
                     .frame(width: panel)
@@ -40,7 +47,7 @@ struct NineLivesPlayView: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     grid(side: side)
-                    status(height: gap, heads: roomy ? 48 : 34, words: roomy ? 28 : 22)
+                    status(height: gap, heads: roomy ? 48 : 34, words: roomy ? 28 : 22, width: width, drop: model.hintCostsLife ? (roomy ? 6 : 4) : 0)
                     numberPad(columns: 9, width: width)
                     Spacer(minLength: 14).frame(maxHeight: 22)
                     tools(width: width, stacked: false, size: pill)
@@ -53,10 +60,8 @@ struct NineLivesPlayView: View {
         .onChange(of: model.livesLostBump) { _, _ in
             Haptics.shared.nope()
             Sound.shared.play(ArtName.Sound.sfxNope)
-            app?.tips.note(.lifeLost)
-        }
-        .onChange(of: model.hintsLeft) { before, after in
-            if after < before { app?.tips.note(.hintUsed) }
+            // The tip says what costs a life under nine.
+            if model.hintCostsLife { app?.tips.note(.lifeLost) }
         }
     }
 
@@ -72,22 +77,23 @@ struct NineLivesPlayView: View {
     }
 
     /// The line between the quilt and the keys. It has its own room, so nothing moves when it
-    /// changes.
-    @ViewBuilder private func status(height: CGFloat, heads: CGFloat, words: CGFloat) -> some View {
+    /// changes. `drop` sets the heads a little lower, off the quilt's lip.
+    @ViewBuilder private func status(height: CGFloat, heads: CGFloat, words: CGFloat, width: CGFloat, drop: CGFloat) -> some View {
         ZStack {
             if model.lives {
-                LivesRow(left: model.livesLeft, size: heads)
+                LivesRow(left: model.livesLeft, of: model.livesCount, size: min(heads, LivesRow.size(fitting: width, of: model.livesCount)))
                     .scaleEffect(model.outOfLives ? 0.6 : 1)
                     .opacity(model.outOfLives ? 0 : 1)
                     .animation(.spring(duration: 0.35, bounce: 0.5).paced, value: model.livesLeft)
                     .shake(trigger: model.livesLostBump)
+                    .offset(y: drop)
                     .tipTarget("nine-lives-lives")
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Lives", comment: "VoiceOver: Nine Lives' lives left"))
-                    .accessibilityValue(Text("\(model.livesLeft) of \(NineLivesRules.lifeCount)", comment: "VoiceOver: lives left, e.g. 2 of 3"))
+                    .accessibilityLabel(Text("Lives left", comment: "VoiceOver: Nine Lives' lives left"))
+                    .accessibilityValue(Text("\(model.livesLeft) of \(model.livesCount)", comment: "VoiceOver: lives left, e.g. 8 of 9"))
                     .accessibilityHidden(model.outOfLives)
                     .accessibilityIdentifier("nine-lives-lives")
-                banner(String(localized: "Out of lives", comment: "Nine Lives: the third wrong number ended the run"), color: Palette.violet, size: words, shown: model.outOfLives, bump: 0)
+                banner(String(localized: "Out of lives", comment: "Nine Lives: the last life went, and the run ended"), color: Palette.violet, size: words, shown: model.outOfLives, bump: 0)
                     .accessibilityIdentifier("nine-lives-out")
             } else {
                 banner(String(localized: "Not quite", comment: "Nine Lives (first rules): the grid is full but something is wrong"), color: Palette.refuse, size: words, shown: model.notQuite, bump: model.notQuiteBump)
@@ -181,22 +187,27 @@ struct NineLivesPlayView: View {
         .opacity(model.live ? 1 : 0.45)
     }
 
-    /// Hint, with the hints left on a badge (lives rules). With none left it is spent: faded, and
-    /// it takes no taps.
+    /// Hint, with the cat head it costs (nine), or the hints left on a badge (lives). On the last
+    /// life, or with none left, it is spent: faded, and it takes no taps.
     private func hintButton(width: CGFloat, size: PillSize) -> some View {
         let spent = model.lives && model.hintsLeft == 0
         let badge = size.height * 0.56
-        return PillButton(icon: nil, color: Palette.magenta, size: size, width: width, title: "Hint", accessibilityLabel: "Hint") {
+        let nine = model.hintCostsLife
+        return PillButton(
+            icon: nil, color: Palette.magenta, size: size, width: width, title: "Hint",
+            trailing: nine ? { AnyView(LifeHead(alive: true, size: $0, face: Palette.yellow)) } : nil, accessibilityLabel: "Hint"
+        ) {
             Task { await model.hint() }
         }
         .disabled(!model.canHint)
         .accessibilityValue(
-            model.lives ? Text("\(model.hintsLeft) left", comment: "VoiceOver: Nine Lives' hints left, e.g. 2 left") : Text(verbatim: ""))
+            nine ? Text("Costs a life", comment: "VoiceOver: what a hint costs in Nine Lives")
+                : model.lives ? Text("\(model.hintsLeft) left", comment: "VoiceOver: Nine Lives' hints left, e.g. 2 left") : Text(verbatim: ""))
         .accessibilityIdentifier("nine-lives-hint")
         .compositingGroup()
         .opacity(spent && model.live ? 0.4 : 1)
         .overlay(alignment: .topTrailing) {
-            if model.lives {
+            if model.lives && !nine {
                 Text(verbatim: "\(model.hintsLeft)")
                     .font(.system(size: badge * 0.62, weight: .black, design: .rounded))
                     .monospacedDigit()

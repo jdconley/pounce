@@ -53,10 +53,8 @@ public enum TipEvent: String, Hashable, Codable, Sendable {
     case tumbleTrick
     /// Toy Tumble: junk started waiting in this player's meter.
     case tumbleJunk
-    /// Nine Lives: a wrong number cost a life.
+    /// Nine Lives: a wrong number or a hint cost a life.
     case lifeLost
-    /// Nine Lives: a hint was used.
-    case hintUsed
 }
 
 /// Who a tip is for. Nil means anyone.
@@ -134,9 +132,8 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
     case tilesView = "ui.tiles.view"
     // The Daily Dish: its first visit
     case dishFirst = "ui.dish.first"
-    // Nine Lives: the first life lost, and the first hint used, each at its counter
-    case nineLivesLives = "ui.nineLives.lives"
-    case nineLivesHints = "ui.nineLives.hints"
+    // Nine Lives: the first life gone, to a miss or a hint
+    case nineLivesCost = "ui.nineLives.cost"
     // Birdwatch: the lobby's rule sets, then the table's first hands (design §5.8)
     case lobbyRules = "ui.lobby.rules"
     case birdSign = "ui.bird.sign"
@@ -199,9 +196,8 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
         case .tilesView: r(.tiles, "table.view", 101, .unseen(.tableView))
         // The first visit to the Dish: what it is. Playing any puzzle learns it.
         case .dishFirst: r(.dish, "dish.cards", 100, learnedBy: ["dish.play"])
-        // Nine Lives' counters, each the first time it changes: what it counts.
-        case .nineLivesLives: r(.daily, "nine-lives-lives", 100, .event(.lifeLost))
-        case .nineLivesHints: r(.daily, "nine-lives-hint", 90, .event(.hintUsed))
+        // Nine Lives' lives, the first time one goes: what costs one.
+        case .nineLivesCost: r(.daily, "nine-lives-lives", 100, .event(.lifeLost))
         // Only the host's pills are live; a tap on one learns it.
         case .lobbyRules: r(.lobby, "lobby.rules", 97, learnedBy: ["lobby.rules"])
         // Birdwatch's table, one at a time as each comes up: a bid, a card you can't play, trump,

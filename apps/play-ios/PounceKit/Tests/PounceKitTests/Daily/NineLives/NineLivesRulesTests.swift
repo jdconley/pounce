@@ -23,6 +23,27 @@ struct NineLivesVectors: Decodable {
         let d: Int
     }
 
+    /// A step under the rules that check each set: what came back, and what is left.
+    struct CheckedStep: Decodable {
+        let move: NineLivesMove?
+        let ok: Bool
+        let reason: String?
+        let reveal: NineLivesReveal?
+        let cells: String
+        let hinted: [Int]
+        let lives: Int
+        let hintsLeft: Int
+        let wrong: [NineLivesWrong]
+        let end: String?
+    }
+
+    struct CheckedCase: Decodable, CustomTestStringConvertible {
+        let name: String
+        let givens: String
+        let steps: [CheckedStep]
+        var testDescription: String { name }
+    }
+
     struct Case: Decodable, CustomTestStringConvertible {
         let name: String
         let givens: String
@@ -38,6 +59,7 @@ struct NineLivesVectors: Decodable {
 
     let wire: Wire
     let cases: [Case]
+    let nine: [CheckedCase]
 
     static let url = Fixtures.url("daily/nine-lives/rules.json")
 
@@ -73,6 +95,37 @@ struct NineLivesVectors: Decodable {
             // The server ends the run solved exactly when the board first looks solved.
             #expect(board.looksSolved == solved, label)
             #expect(board.progress == step.progress, label)
+        }
+    }
+
+    /// The nine rules: each move played, then what the server revealed.
+    @Test(arguments: try NineLivesVectors.load().nine)
+    func nineVector(_ c: NineLivesVectors.CheckedCase) throws {
+        var board = NineLivesBoard(givens: NineLivesVectors.digits(c.givens), rules: .nine)
+        for (n, step) in c.steps.enumerated() {
+            let label = Comment(rawValue: "\(c.name), step \(n)")
+            if let move = step.move {
+                let refusal = board.apply(move)
+                #expect((refusal == nil) == step.ok, label)
+                #expect(refusal?.rawValue == step.reason, label)
+            } else {
+                // A hint: offered exactly when the server gives one.
+                #expect((board.hintsAvailable && !board.looksSolved) == step.ok, label)
+            }
+            switch step.reveal {
+            case .hint(let i, let d, let left): board.applyReveal(cell: i, digit: d, lives: left)
+            case .wrong(let i, let d, let left, let solution):
+                board.applyWrong(cell: i, digit: d, lives: left)
+                if let solution { board.applySolution(solution) }
+            case .other, nil: break
+            }
+            #expect(board.cells == NineLivesVectors.digits(step.cells), label)
+            #expect(board.hinted == step.hinted, label)
+            #expect(board.lives == step.lives && board.hintsLeft == step.hintsLeft, label)
+            // The phone lists a wrong number once, however many lives it cost.
+            #expect(Set(board.wrong) == Set(step.wrong), label)
+            if step.end == "solved" { #expect(board.looksSolved, label) }
+            if step.end == "missed" { #expect(board.isOutOfLives && board.solution != nil, label) }
         }
     }
 
@@ -138,14 +191,35 @@ struct NineLivesVectors: Decodable {
         // Out of range counts are clamped; a short solution is no solution.
         let odd = try Self.decode(NineLivesState.self, #"{"cells":\#(Self.cells81),"rules":"lives","lives":9,"solution":[1,2]}"#)
         #expect(odd.lives == 3 && odd.solution == nil)
-        // Rules a newer server names play as lives.
-        #expect(try Self.decode(NineLivesState.self, #"{"cells":\#(Self.cells81),"rules":"more"}"#).rules == .lives)
+        // Rules a newer server names play as nine, the newest here.
+        #expect(try Self.decode(NineLivesState.self, #"{"cells":\#(Self.cells81),"rules":"more"}"#).rules == .nine)
         // Round trip.
         #expect(try Self.decode(NineLivesState.self, String(data: JSONEncoder().encode(state), encoding: .utf8)!) == state)
     }
 
+    @Test func aNineStateDecodesLeniently() throws {
+        func state(_ more: String) throws -> NineLivesState {
+            try Self.decode(NineLivesState.self, #"{"cells":\#(Self.cells81),"hinted":[3],"rules":"nine"\#(more)}"#)
+        }
+        let s = try state(#","lives":9,"hintsLeft":8,"wrong":[]"#)
+        #expect(s.rules == .nine && s.lives == 9 && s.hintsLeft == 8)
+        // What a hint may take is always the lives but one, whatever the wire says.
+        #expect(try state(#","lives":4,"hintsLeft":99"#).hintsLeft == 3)
+        #expect(try state(#","lives":1"#).hintsLeft == 0)
+        #expect(try state(#","lives":0"#).hintsLeft == 0)
+        // Missing or odd counts are a fresh run's; out of range ones are clamped to nine, not three.
+        #expect(try state("").lives == 9)
+        #expect(try state(#","lives":"x""#).lives == 9)
+        #expect(try state(#","lives":12"#).lives == 9)
+        #expect(try state(#","lives":-1"#).lives == 0)
+        #expect(try Self.decode(NineLivesState.self, String(data: JSONEncoder().encode(s), encoding: .utf8)!) == s)
+    }
+
     @Test func revealsDecode() throws {
-        #expect(try Self.decode(NineLivesReveal.self, #"{"i":4,"d":7}"#) == .hint(cell: 4, digit: 7))
+        #expect(try Self.decode(NineLivesReveal.self, #"{"i":4,"d":7}"#) == .hint(cell: 4, digit: 7, lives: nil))
+        #expect(try Self.decode(NineLivesReveal.self, #"{"i":4,"d":7,"lives":8}"#) == .hint(cell: 4, digit: 7, lives: 8))
+        #expect(try Self.decode(NineLivesReveal.self, #"{"i":4,"d":7,"lives":"x"}"#) == .hint(cell: 4, digit: 7, lives: nil))
+        #expect(try Self.decode(NineLivesReveal.self, #"{"k":"wrong","i":4,"d":7,"lives":8}"#) == .wrong(cell: 4, digit: 7, lives: 8, solution: nil))
         #expect(try Self.decode(NineLivesReveal.self, #"{"k":"wrong","i":4,"d":7,"lives":2}"#) == .wrong(cell: 4, digit: 7, lives: 2, solution: nil))
         #expect(try Self.decode(NineLivesReveal.self, #"{"k":"wrong","i":4,"d":7}"#) == .wrong(cell: 4, digit: 7, lives: 0, solution: nil))
         let solution = Array(repeating: 5, count: 81)
@@ -178,7 +252,7 @@ struct NineLivesVectors: Decodable {
         #expect(fresh.hintMs == 0 && state.rules == .lives && state.lives == 3 && state.hintsLeft == 3 && state.wrong.isEmpty)
         #expect(try reveals("movesRight").isEmpty)
         #expect(try reveals("movesWrong") == [.wrong(cell: 2, digit: 1, lives: 2, solution: nil)])
-        #expect(try reveals("hint") == [.hint(cell: 5, digit: 1)])
+        #expect(try reveals("hint") == [.hint(cell: 5, digit: 1, lives: nil)])
         let (_, resumed) = try start("resumed")
         #expect(resumed.lives == 2 && resumed.hintsLeft == 2 && resumed.wrong == [NineLivesWrong(i: 2, d: 1)] && resumed.hinted == [5])
         #expect(try DailyFixtures.decode(DailyMovesAnswer.self, "nine-lives", "hintNoneLeft") == .refused(.illegal, at: 0, seq: 2))
@@ -199,6 +273,58 @@ struct NineLivesVectors: Decodable {
         // A board picked up from it is out of lives and shows the solution.
         let board = NineLivesBoard(puzzle: try ended.puzzle.decoded(as: NineLivesPuzzle.self), state: endedState)
         #expect(board.isOutOfLives && board.solution == solution && board.hintsLeft == 0 && !board.hintsAvailable)
+    }
+
+    /// The same file's nine-lives samples.
+    @Test func theServersNineSamplesDecode() throws {
+        func start(_ name: String) throws -> (DailyStart, NineLivesState) {
+            let start = try DailyFixtures.decode(DailyStart.self, "nine-lives", name)
+            return (start, try start.state.decoded(as: NineLivesState.self))
+        }
+        func reveals(_ name: String) throws -> [NineLivesReveal] {
+            guard case .accepted(_, let reveals, _, _) = try DailyFixtures.decode(DailyMovesAnswer.self, "nine-lives", name) else { return [] }
+            return try reveals.map { try $0.decoded(as: NineLivesReveal.self) }
+        }
+        let (fresh, state) = try start("nineStart")
+        #expect(fresh.hintMs == 0 && state.rules == .nine && state.lives == 9 && state.hintsLeft == 8 && state.wrong.isEmpty)
+        #expect(try reveals("nineMovesWrong") == [.wrong(cell: 2, digit: 1, lives: 8, solution: nil)])
+        #expect(try reveals("nineHint") == [.hint(cell: 5, digit: 1, lives: 7)])
+        let (_, resumed) = try start("nineResumed")
+        #expect(resumed.lives == 7 && resumed.hintsLeft == 6 && resumed.wrong == [NineLivesWrong(i: 2, d: 1)] && resumed.hinted == [5])
+        #expect(try DailyFixtures.decode(DailyMovesAnswer.self, "nine-lives", "nineHintRefused") == .refused(.illegal, at: 0, seq: 2))
+        guard case .wrong(_, _, 0, let solution?)? = try reveals("nineMovesOutOfLives").last else {
+            Issue.record("no solution on the last miss")
+            return
+        }
+        let (ended, endedState) = try start("nineResumedOutOfLives")
+        #expect(ended.result?.outcome == .missed && endedState.lives == 0 && endedState.solution == solution)
+    }
+
+    @Test func nineLivesSpendsOnMissesAndHints() {
+        var board = NineLivesBoard(givens: [Int](repeating: 0, count: 81), rules: .nine)
+        #expect(board.playsLives && board.hintCostsLife && board.lives == 9 && board.hintsLeft == 8)
+        board.applyReveal(cell: 0, digit: 1, lives: 8)
+        #expect(board.lives == 8 && board.hinted == [0] && board.hintsLeft == 7)
+        // Said twice (a resent hint), it counts once; a late answer never gives a life back.
+        board.applyReveal(cell: 0, digit: 1, lives: 8)
+        #expect(board.lives == 8)
+        board.applyWrong(cell: 1, digit: 2, lives: 6)
+        board.applyReveal(cell: 2, digit: 3, lives: 7)
+        #expect(board.lives == 6)
+        // A server that left the count out: one life.
+        board.applyReveal(cell: 3, digit: 4)
+        #expect(board.lives == 5)
+        board.applyWrong(cell: 1, digit: 3, lives: 1)
+        #expect(!board.hintsAvailable && board.hintsLeft == 0 && !board.isOutOfLives)
+        board.applyWrong(cell: 1, digit: 4, lives: 0)
+        #expect(board.isOutOfLives)
+        let state = board.state
+        #expect(state.rules == .nine && state.lives == 0)
+        #expect(NineLivesBoard(puzzle: NineLivesPuzzle(givens: board.givens), state: state) == board)
+        // The older lives rules: a hint never costs one.
+        var lives = NineLivesBoard(givens: board.givens, rules: .lives)
+        lives.applyReveal(cell: 0, digit: 1)
+        #expect(lives.lives == 3 && lives.hintsLeft == 2 && !lives.hintCostsLife)
     }
 
     @Test func livesLockRightDigitsAndCountWrongOnes() {

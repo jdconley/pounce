@@ -73,6 +73,10 @@
     --nl-life: 46px;
   }
 
+  .nl-has-lives .nl-lives-nine {
+    --nl-life: min(46px, var(--nl-w) / 10.6);
+  }
+
   .nl-tools .nl-hints-left {
     top: -12px;
     right: -4px;
@@ -93,7 +97,8 @@
   }
 
   .nl-side {
-    width: min(340px, 100cqw - min(100cqh - 40px, 60cqw) - 76px);
+    --nl-side: min(340px, 100cqw - min(100cqh - 40px, 60cqw) - 76px);
+    width: var(--nl-side);
   }
 
   .nl-status {
@@ -103,6 +108,12 @@
 
   .nl-has-lives .nl-lives {
     --nl-life: 58px;
+  }
+
+  /* Nine in a row over the keys' three columns: a three of heads to each. */
+  .nl-has-lives .nl-lives-nine {
+    --nl-life: calc(var(--nl-side) / 10.6);
+    margin-bottom: 10px;
   }
 
   .nl-keys {
@@ -339,6 +350,17 @@ span.nl-cell {
   transition: opacity 200ms var(--ease-out);
 }
 
+/* Nine lives: a row as wide as the board, at most, in threes. Nine heads, six gaps inside the
+   threes and two between them are 10.5 heads wide. */
+.nl-lives-nine {
+  --nl-life: min(36px, var(--nl-w) / 10.6);
+  gap: calc(var(--nl-life) * 0.11);
+}
+
+.nl-lives-nine > .nl-life:nth-child(3n + 1):not(:first-child) {
+  margin-left: calc(var(--nl-life) * 0.33);
+}
+
 .nl-saying .nl-lives {
   opacity: 0;
 }
@@ -401,7 +423,20 @@ span.nl-cell {
   100% { opacity: 0; transform: translateY(-120%) scale(0.6) rotate(18deg); }
 }
 
-/* Hints left, on the Hint button: a badge on its corner. Spent: the button and badge rest. */
+/* A nine-lives ghost is smaller on its row, so it reads as gone at a glance among eight others. */
+.nl-lives-nine .nl-lost > .nl-cat {
+  transform: scale(0.8);
+}
+
+/* What a hint costs, on its button: a cat's head beside the word. */
+.btn.nl-hint .nl-cost {
+  position: static;
+  flex: none;
+  width: 1.2em;
+  height: calc(1.2em * 40 / 42);
+}
+
+/* Hints left (the lives rules), on the Hint button: a badge on its corner. Spent: the button and badge rest. */
 .btn.nl-hint {
   position: relative;
   overflow: visible;
@@ -558,6 +593,20 @@ span.nl-cell {
   --nl-life: calc(var(--nl-s) * 10);
 }
 
+/* Nine heads: a row over the line in a tall box, three threes in a wide one. */
+.nl-watch-nine .nl-watch-in {
+  --nl-q: min(100cqw, (100cqh - var(--nl-s) * 20) / 1.014);
+}
+
+.nl-watch-nine .nl-watch-panel {
+  flex-direction: column;
+  gap: calc(var(--nl-s) * 1.5);
+}
+
+.nl-watch-nine .nl-watch-panel .nl-lives-nine {
+  --nl-life: calc(var(--nl-s) * 9.2);
+}
+
 .nl-watch-line {
   margin: 0;
   font: 900 calc(var(--nl-s) * 5.5) / 1.1 var(--round);
@@ -583,6 +632,25 @@ span.nl-cell {
     align-items: flex-start;
     width: calc(var(--nl-s) * 38);
     margin-left: calc(var(--nl-s) * 5);
+  }
+
+  .nl-watch-nine .nl-watch-in {
+    --nl-q: min(100cqh / 1.014, 100cqw - var(--nl-s) * 86);
+  }
+
+  .nl-watch-nine .nl-watch-panel {
+    gap: calc(var(--nl-s) * 4);
+  }
+
+  .nl-watch-nine .nl-watch-panel .nl-lives-nine {
+    --nl-life: calc(var(--nl-s) * 10);
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    gap: calc(var(--nl-life) * 0.22);
+  }
+
+  .nl-watch-nine .nl-lives-nine > .nl-life:nth-child(3n + 1):not(:first-child) {
+    margin-left: 0;
   }
 }
 

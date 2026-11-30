@@ -100,6 +100,44 @@ test.describe("Nine Lives on a TV", () => {
   }
 });
 
+/** Midway on the nine rules: four lives left, one to a wrong number still showing. */
+const nineState = (lives: number) => ({ rules: "nine", lives, hintsLeft: Math.max(0, lives - 1), wrong: [{ i: firstOpen, d: (SAMPLE.solution[firstOpen]! % 9) + 1 }] });
+
+test.describe("Nine Lives on a TV, with nine lives", () => {
+  for (const [w, h] of [
+    [1792, 848],
+    [848, 1792],
+    [1200, 1200],
+  ] as const) {
+    for (const lives of [9, 4, 1]) {
+      test(`a ${w} by ${h} stage fits the quilt and ${lives} of nine lives, apart and readable`, async ({ page }, info) => {
+        test.skip(info.project.name !== "tv-chrome", "the TV project only");
+        await mount(page, w, h, MIDWAY, nineState(lives));
+        await page.screenshot({ path: info.outputPath(`nine-lives-tv-nine-${lives}-${w}x${h}.png`) });
+        const stage = (await page.locator("#stage").boundingBox())!;
+        const board = (await page.locator(".nl-board").boundingBox())!;
+        const inside = (b: { x: number; y: number; width: number; height: number }) =>
+          b.x >= stage.x - 0.5 && b.y >= stage.y - 0.5 && b.x + b.width <= stage.x + stage.width + 0.5 && b.y + b.height <= stage.y + stage.height + 0.5;
+        expect(inside(board), "the quilt inside the stage").toBe(true);
+        const heads = page.locator(".nl-life");
+        await expect(heads).toHaveCount(9);
+        const line = (await page.locator(".nl-watch-line").boundingBox())!;
+        for (const b of [line, ...(await Promise.all([...Array(9).keys()].map(async (k) => (await heads.nth(k).boundingBox())!)))]) {
+          expect(inside(b), "inside the stage").toBe(true);
+          expect(b.x >= board.x + board.width || b.y >= board.y + board.height * 1.014, "clear of the quilt and its lip").toBe(true);
+        }
+        if (w === 1792) expect(board.height).toBeGreaterThanOrEqual(h / 1.014 - 1);
+        const short = Math.min(w, h);
+        const size = await page.locator(".nl-watch-line").evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        expect(size, "lives left, px at 1080p").toBeGreaterThanOrEqual(short / 20);
+        expect((await heads.first().boundingBox())!.width, "a life, px at 1080p").toBeGreaterThanOrEqual(short / 11.5);
+        await expect(page.locator(".nl-watch-line")).toHaveText(lives === 1 ? "1 life left" : `${lives} lives left`);
+        await expect(page.locator(".nl-lost")).toHaveCount(9 - lives);
+      });
+    }
+  }
+});
+
 /** Midway on the lives rules: one life gone to a wrong number still showing, one hint used. */
 const firstOpen = SAMPLE.givens.findIndex((d, i) => d === 0 && MIDWAY[i] === 0);
 const LIVES_STATE = { rules: "lives", lives: 2, hintsLeft: 2, wrong: [{ i: firstOpen, d: (SAMPLE.solution[firstOpen]! % 9) + 1 }] };
