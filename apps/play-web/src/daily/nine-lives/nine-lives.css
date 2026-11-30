@@ -793,7 +793,8 @@ span.nl-cell {
     opacity: 0;
   }
 
+  /* A timer made of an animation keeps its time (styles.css cuts every other to 1 ms). */
   .nl-tile-wrap.nl-leaving {
-    animation: nl-leave-still 1500ms linear;
+    animation: nl-leave-still 1500ms linear !important;
   }
 }

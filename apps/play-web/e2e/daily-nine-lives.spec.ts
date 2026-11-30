@@ -187,12 +187,15 @@ test("Nine Lives: Pencil tests an idea, never sent or checked, kept through leav
   await closeAll(pip.context);
 });
 
-test("Nine Lives with reduced motion: a wrong number just goes", async ({ browser }) => {
+test("Nine Lives with reduced motion: a wrong number shows as long, then just goes", async ({ browser }) => {
   const rue = await newPlayer(browser, "Rue", { context: { reducedMotion: "reduce" } });
   const { page } = rue;
   const solution = await openToday(page);
   const i = (await readBoard(page)).find((c) => c.d === 0)!.i;
   await enter(page, i, wrongDigit(solution, i));
+  // Its time is an animation's, which reduced motion must not cut short.
+  await page.waitForTimeout(600);
+  await expect(cell(page, i)).toHaveAttribute("aria-label", /, wrong$/, { timeout: 100 });
   await expect(cell(page, i)).toHaveAttribute("aria-label", /empty$/);
   await closeAll(rue.context);
 });
