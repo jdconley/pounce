@@ -16,15 +16,15 @@ The games:
   feeder's extra cards, name trump and win tricks; the Bird is the top trump. With five, the bid
   winner calls a card and whoever holds it is their secret partner. Three rule sets: Official,
   Tucker and Friesen. House Cats fill empty seats. In the browser now at
-  [play.conleychaos.com/play](https://play.conleychaos.com/play) and on its TV page; coming to the
-  iPhone, iPad and Apple TV app in 1.4 (now in App Review). Design:
+  [play.conleychaos.com/play](https://play.conleychaos.com/play), on its TV page and in the Apple TV
+  app; coming to the iPhone and iPad app in 1.4. Design:
   [docs/superpowers/specs/2026-11-25-birdwatch-design.md](docs/superpowers/specs/2026-11-25-birdwatch-design.md).
 - **Toy Tumble**: Pounce's first real-time game, for two to six. Everyone plays at once on their
   own phone or computer, and the TV shows every box. Toys fall into your box; clear rows to send
   hairballs to everyone else, and pocket tricks to hit a player or save yourself. Win three rounds
   to take the game. House Cats can fill seats at Easy or Quick. In the browser now at
-  [play.conleychaos.com/play](https://play.conleychaos.com/play) and on its TV page; coming to the
-  iPhone, iPad and Apple TV app in 1.4 (now in App Review). Design:
+  [play.conleychaos.com/play](https://play.conleychaos.com/play), on its TV page and in the Apple TV
+  app; coming to the iPhone and iPad app in 1.4. Design:
   [docs/superpowers/specs/2026-11-26-toy-tumble-design.md](docs/superpowers/specs/2026-11-26-toy-tumble-design.md).
 - **Purrtrait**: a draw-and-guess game for one room, two to ten players. The drawer draws a word
   on their phone, the TV shows the drawing as it is drawn, and everyone else calls out guesses.
@@ -32,7 +32,7 @@ The games:
   on the TV, and you join from the TV's code, which changes every 30 seconds. Drawings go only to
   that TV and are never saved. In the browser now: start it on
   [play.conleychaos.com/play/tv](https://play.conleychaos.com/play/tv) and draw in a phone's
-  browser. Coming to the iPhone, iPad and Apple TV app in 1.4 (now in App Review). Design:
+  browser, or start it in the Apple TV app. Coming to the iPhone and iPad app in 1.4. Design:
   [docs/superpowers/specs/2026-11-26-purrtrait-design.md](docs/superpowers/specs/2026-11-26-purrtrait-design.md).
 - **The Daily Dish**: four new puzzles every day, the same for the whole family, with a family
   board and streaks. Sniff (find the five-letter word), Nine Lives (a number grid), Cat Nap (one
@@ -40,13 +40,13 @@ The games:
   and in the browser at [play.conleychaos.com/play/daily](https://play.conleychaos.com/play/daily).
   The server checks every move and works out every result
   ([docs/daily-protocol.md](docs/daily-protocol.md)). Since 27 November 2026 in the browser
-  (the app in 1.4, now in App Review): Nine Lives has three lives and three free hints, puzzle clocks count only
+  (the app in 1.4): Nine Lives has three lives and three free hints, puzzle clocks count only
   play time, and a puzzle you don't finish ranks below everyone who did, by how far you got.
 
 Pounce on the TV: open [play.conleychaos.com/play/tv](https://play.conleychaos.com/play/tv) in a
 browser on the big screen, and each phone (the app since 1.2, or a browser) shows just its own
-cards. Show on TV moves a table there by its code. The Apple TV app is in TestFlight, and its first
-App Store version, 1.4, is in App Review. See [apps/play-ios](apps/play-ios/README.md#the-apple-tv-app).
+cards. Show on TV moves a table there by its code. The Apple TV app is on the
+[App Store](https://apps.apple.com/us/app/pounce-family-games/id6829560061) since 30 November 2026. See [apps/play-ios](apps/play-ios/README.md#the-apple-tv-app).
 
 No ads, no chat, no public profiles, and no account needed to play. Children under 13 get a limited
 version, and a parent decides whether they get turn alerts.
@@ -57,9 +57,9 @@ version, and a parent decides whether they get turn alerts.
 | --- | --- | --- |
 | 1.0 | On the App Store since November 2026 | Cat Tower, live and turn-based tables, House Cat bots, streaks, widgets, the live table on the Lock Screen, parent consent for kids. |
 | 1.1 | Released on the App Store on 16 November 2026 | Tuna Tiles. A faster first game: a House Cat holds a seat. Add players your way: Same room (scan a QR code), Far away (send a link) or This phone (pass and play). Invites that survive installing the app (Paste). A new Home, How to play videos, clearer Settings, tips. |
-| 1.2 | Released on the App Store on 26 November 2026 | Pounce on the TV: your phone shows just your cards, Tap Table for the whole board, and Show on TV by scanning or typing the TV's code. The Daily Dish: Sniff, Nine Lives, Cat Nap and Box Fort, a family board, and streaks. The Apple TV app is not on the App Store yet. |
+| 1.2 | Released on the App Store on 26 November 2026 | Pounce on the TV: your phone shows just your cards, Tap Table for the whole board, and Show on TV by scanning or typing the TV's code. The Daily Dish: Sniff, Nine Lives, Cat Nap and Box Fort, a family board, and streaks. |
 | 1.3 | Never released: pulled from App Review on 27 November 2026 for 1.4 | Birdwatch and the Cat Tower fixes, which shipped in 1.4 instead. |
-| 1.4 | In App Review since 27 November 2026, for iPhone, iPad and Apple TV | Birdwatch (from 1.3). Toy Tumble, the first real-time game: falling toys, hairballs and tricks, 2 to 6 players at once, every box on the TV. Purrtrait, draw and guess in one room: the drawer draws on their phone, the TV shows it as it's drawn, 2 to 10 players. Both play on the web and its TV page now (Purrtrait since 27 November 2026); the iPhone, iPad and Apple TV app gets them in 1.4. Nine Lives with three lives and three free hints, and Dish clocks that stop when you leave (in the browser since 27 November 2026). |
+| 1.4 | On the App Store for Apple TV since 30 November 2026. iPhone and iPad: not yet | Birdwatch (from 1.3). Toy Tumble, the first real-time game: falling toys, hairballs and tricks, 2 to 6 players at once, every box on the TV. Purrtrait, draw and guess in one room: the drawer draws on their phone, the TV shows it as it's drawn, 2 to 10 players. Both play on the web and its TV page now (Purrtrait since 27 November 2026); Apple TV has both; the iPhone and iPad app gets them in 1.4. Nine Lives with three lives and three free hints, and Dish clocks that stop when you leave (in the browser since 27 November 2026). |
 
 Every merge to `main` that touches the app builds to TestFlight and goes to the Family and Friends
 group (`apps/play-ios/README.md`, TestFlight). What each App Store version says is kept in the
@@ -137,15 +137,15 @@ Paste". Once the App Store has 1.1, every invite goes to the App Store with Past
 builds from 1.3, but its first App Store version is 1.4 (1.3 was pulled from review): until the
 App Store has 1.4, a Birdwatch invite sends iPhones to the beta and says the game is coming to the
 iPhone app, and the landing page, help and llms.txt say it plays in the browser and comes to the
-app in 1.4, now in App Review (`IN_REVIEW`). Toy Tumble also needs 1.4, and TestFlight has it
+app in 1.4. Toy Tumble also needs 1.4, and TestFlight has it
 since 1.4's first beta build cleared review on 27 November 2026, so its invites work as Birdwatch's
 do. A game no app build has yet, the beta included, goes in `BETA_LACKS` (empty now): its invites
 offer only Play in your browser, on every device, and say which version brings it to the iPhone. A Purrtrait table has no invite: it is joined only from the code on its TV, so its
 `/j/` page says "Scan the code on the TV.", and the TV's QR (`/e/<code>?near=<key>`) opens the web
 player only without the app: `PURRTRAIT_APPLINKS` is on since 1.4 went to App Review, so with the
 app it opens there (a 1.2 app can't draw it). The landing page, help and
-llms.txt say Purrtrait starts on the browser TV page and is coming to the iPhone, iPad and Apple TV
-app in 1.4, now in App Review.
+llms.txt say Purrtrait starts on the browser TV page or in the Apple TV app, and comes to the
+iPhone and iPad app in 1.4.
 
 `/get` redirects to whichever link is set (or home), so other sites and the QR code can point at
 `https://play.conleychaos.com/get`.
