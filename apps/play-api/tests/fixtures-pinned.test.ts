@@ -77,11 +77,12 @@ test("no tile game sample mentions Birdwatch or table options", () => {
 const PINNED_DAILY: Record<string, string> = {
   // 2026-11-26, all additive: start gained `hintMs` and `activeMs`, results `percent`, and each
   // call on a run an optional `activeMs` (JD: active time, ranking by percent); Nine Lives' "lives"
-  // rules got their own samples (docs/daily-protocol.md "## Nine Lives").
+  // rules got their own samples (docs/daily-protocol.md "## Nine Lives"). 2026-11-30, additive:
+  // its "nine" rules' samples, and the start that asks for them.
   "daily/protocol/http.json": "b7d3a629e6f7adeb80b3571c4acedecbc6af7ef3d41cfcc0551127305cb7b0ac",
   "daily/protocol/socket.json": "a9a604530a6a945ce1c9365c6b4de017e4f0dca67571a2d4bfd7a0161b7e7e58",
-  "daily/protocol/client.json": "fd7f3a6583423450b1edde3ffc2b2b3d7c321c12a048bb6d2c42a22e7bceebea",
-  "daily/protocol/nine-lives.json": "9a9cf63ca6b8f7d607a01fa0aaf6bebf5091699a7901c7df2731be758a59bb3c",
+  "daily/protocol/client.json": "f5c02e9da2b841a5977794f36711e00a6f2b278e9bb1f41237501ae5af1bf09d",
+  "daily/protocol/nine-lives.json": "afa0b0709154afe18212a2da45c4d8f2569e5de6692ab7337689f7efdfd49d95",
 };
 
 test.each(Object.entries(PINNED_DAILY))("fixtures/%s is byte for byte what the Dish's clients decode", (file, sha256) => {

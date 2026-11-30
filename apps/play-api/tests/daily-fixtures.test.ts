@@ -124,6 +124,8 @@ const client = {
   hintActive: { hints: 0, activeMs: 31_000 },
   giveUpActive: { activeMs: 95_500 },
   startLives: { rules: "lives" },
+  // From 2026-11-30, Nine Lives' nine lives (docs/daily-protocol.md "## Nine Lives").
+  startNine: { rules: "nine" },
   tvOn: { on: true },
   tvOff: { on: false },
   linkBoardByToken: { token: "Tm90QVJlYWxMaW5rVG9rZW", board: true },
@@ -132,8 +134,8 @@ const client = {
 };
 
 /**
- * Nine Lives under its `"lives"` rules (docs/daily-protocol.md "## Nine Lives"), on the fixed
- * sample puzzle: what the app and the web player decode for lives, hints and running out.
+ * Nine Lives under its `"lives"` and `"nine"` rules (docs/daily-protocol.md "## Nine Lives"), on
+ * the fixed sample puzzle: what the app and the web player decode for lives, hints and running out.
  */
 function nineLivesSamples() {
   const nl = nineLives as unknown as DailyModule;
@@ -157,7 +159,21 @@ function nineLivesSamples() {
   const resumedOutOfLives = startView(nl, p, r, T0 + 95_000);
   const clear = newRun(nl, p, { ...base, rules: "lives" });
   const movesClear = moves(nl, p, clear, 0, [{ k: "clear", i: open[0] as number }], T0 + 10_000);
-  return { firstRules, start, movesRight, movesWrong, hint, resumed, hintNoneLeft, movesOutOfLives, resumedOutOfLives, movesClear };
+
+  const n = newRun(nl, p, { ...base, rules: "nine" });
+  const nineStart = startView(nl, p, n, T0);
+  const nineMovesWrong = moves(nl, p, n, 0, [right(open[0] as number), wrong(open[1] as number)], T0 + 20_000);
+  const nineHint = useHint(nl, p, n, T0 + 30_000, 0);
+  const nineResumed = startView(nl, p, n, T0 + 35_000);
+  for (let k = 1; k < 7; k++) useHint(nl, p, n, T0 + 40_000 + k, k);
+  const nineHintRefused = useHint(nl, p, n, T0 + 42_000, 7);
+  const left = open.filter((i) => (n.state as { cells: number[] }).cells[i] === 0);
+  const nineMovesOutOfLives = moves(nl, p, n, 2, [wrong(left[0] as number)], T0 + 90_000);
+  const nineResumedOutOfLives = startView(nl, p, n, T0 + 95_000);
+  return {
+    firstRules, start, movesRight, movesWrong, hint, resumed, hintNoneLeft, movesOutOfLives, resumedOutOfLives, movesClear,
+    nineStart, nineMovesWrong, nineHint, nineResumed, nineHintRefused, nineMovesOutOfLives, nineResumedOutOfLives,
+  };
 }
 
 test("the Daily Dish's samples match the committed files", () => {

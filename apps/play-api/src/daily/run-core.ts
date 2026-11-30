@@ -178,14 +178,13 @@ export function newRun(
 }
 
 /**
- * A later start on a run. When it doesn't ask for the rules the open run plays (an app from before
- * them, which can't show them), the run goes back to its game's first rules for good, so that app
- * is never held to rules it can't show. True: the run changed.
+ * A later start on a run. When it's from an app that can't play the open run's rules (it asks for
+ * older ones, or none), the run goes back to its game's first rules for good, so that app is never
+ * held to rules it can't show. An app that asks for newer rules plays the run's own. True: the run
+ * changed.
  */
 export function restart(m: DailyModule, p: unknown, r: RunState, rules: string | undefined): boolean {
-  if (r.ended || !m.rulesOf || !m.toFirstRules) return false;
-  const current = m.rulesOf(r.state);
-  if (current === undefined || current === rules) return false;
+  if (r.ended || !m.canPlay || !m.toFirstRules || m.canPlay(r.state, rules)) return false;
   r.state = m.toFirstRules(p, r.state);
   return true;
 }

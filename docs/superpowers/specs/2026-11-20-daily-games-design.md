@@ -134,18 +134,49 @@ a placeholder too.)*
 - **Controls.**
   - Tap a cell, then a number.
   - Notes (pencil marks) live on the client only. They never cost a life.
-- **Three lives and three hints** (the family's request, via JD, 2026-11-26: "get rid of the hint
-  penalty and give us 3 lives ... and you can also get 3 hints. separate helps."). See
-  [Nine Lives: lives and hints](#nine-lives-lives-and-hints) below for the whole rule, the
+- **Nine lives; a miss or a hint costs one** (JD, 2026-11-30). See
+  [Nine Lives: nine lives](#nine-lives-nine-lives) below. Between 2026-11-26 and then, three lives
+  and three separate hints (the family's request, via JD: "get rid of the hint penalty and give us
+  3 lives ... and you can also get 3 hints. separate helps."): see
+  [Nine Lives: lives and hints](#nine-lives-lives-and-hints) for how numbers are checked, the
   rulings and how older apps keep their rules.
-- **Finish.** The run ends solved when every cell holds its answer, or missed on the third wrong
-  number ("Out of lives").
+- **Finish.** The run ends solved when every cell holds its answer, or missed when the last life
+  goes ("Out of lives").
 - **Score:** the active time (§3, "The clock"). Hints cost no time.
 - **Give up** ends the run, unsolved.
 
+##### Nine Lives: nine lives
+
+*Added 2026-11-30. JD: "can we just change this game. it's called 9 lives. let's just give people 9
+lives. either a miss or a hint dips into a life. and then you can adjust marketing accordingly".
+This replaces the three lives and three separate hints below; everything else there stands.*
+
+- **Nine lives.** A wrong number costs one. A hint costs one. Nothing else about checking changes:
+  a right number locks, a wrong one is marked and not placed, the server checks, a hint costs no
+  time, and notes never cost anything.
+- **A hint never takes the last life.** *(Ruling.)* It would end the run. With one life left the
+  server refuses a hint (`illegal`) and the Hint button is disabled. So there is no separate count
+  of hints: what is left is the lives but one.
+- **The ninth life** can go only to a wrong number. It ends the run `missed`, with the solution, as
+  the third did. How a failed run counts (below), streaks, stats, the board (by time) and the
+  Dish's points don't change. Neither does the hinted mark, or which cell a hint fills.
+- **On screen.** Nine cat heads, in threes; a spent one is clearly a ghost. The Hint button carries
+  a small cat head instead of a count. A hint that costs a life shows it as a miss does: the head
+  pops off and the row shakes. One tip replaces the two: "A miss or a hint costs a life." A TV
+  shows the nine.
+- **Older apps keep their rules.** The start that asks is `{ "rules": "nine" }`. Apps that ask for
+  `"lives"` (TestFlight builds from 2026-11-26) keep three lives and three free hints, and apps
+  that ask for nothing (1.2 and before) the first rules. The rule that an old app is never held to
+  rules it can't show now covers nine too: a start asking for `"lives"` or nothing on an open nine
+  run puts it back on the first rules for good. *(Ruling: not to three lives, which could leave a
+  player with fewer than they had and end the run early; the first rules can't fail, and every app
+  draws them. Hints already paid for with lives add no time.)* A start asking for nine on an open
+  run begun under older rules plays that run's rules, so today's apps draw all three.
+
 ##### Nine Lives: lives and hints
 
-*Added 2026-11-26. This replaces the first rules: no check against the solution, a clash shown
+*Added 2026-11-26; its three lives and three hints replaced 2026-11-30 by
+[nine lives](#nine-lives-nine-lives), and still played by runs an older app starts. This replaces the first rules: no check against the solution, a clash shown
 only against the visible rule, "Not quite" on a full grid with a mistake, and a hint that filled a
 cell and added 30 seconds.*
 

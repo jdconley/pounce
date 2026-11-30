@@ -36,11 +36,11 @@ export interface DailyModule<P = unknown, S = unknown, M = unknown> {
   hint(p: P, s: S): Applied<S> | null;          // null: this game has no hints
   hintMs?(s: S): number;                        // what one hint adds to the time; unset: HINT_PENALTY_MS
   freeHints?(s: S): number;                     // hints already used that cost nothing (taken under other rules)
-  rulesOf?(s: S): string | undefined;           // the run's rules, when not the game's first ones
+  /** An app that asks for `rules` at start can play this run: it knows the run's rules. */
+  canPlay?(s: S, rules: string | undefined): boolean;
   /**
-   * The run on its game's first rules. A start that doesn't ask for the run's rules is an app that
-   * can't show them, so an open run goes back to the first rules for good (spec, "Nine Lives:
-   * lives and hints").
+   * The run on its game's first rules. A start from an app that can't play the run (`canPlay`)
+   * puts an open one back on the first rules for good (spec, "Nine Lives: lives and hints").
    */
   toFirstRules?(p: P, s: S): S;
   progress(p: P, s: S): number;                 // 0..1, spoiler-free

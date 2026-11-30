@@ -8,7 +8,7 @@ import { createRng } from "../../rules/rng";
 import { grade } from "./grade";
 import { clashes, isFull, type NineLivesMove, type NineLivesState } from "./grid";
 import { makePuzzle, type NineLivesPuzzle } from "./make";
-import { nineLives } from "./module";
+import { NINE_RULES, nineLives } from "./module";
 import { SAMPLE } from "./samples";
 
 import type { DayLevel } from "../days";
@@ -50,6 +50,39 @@ function play(p: NineLivesPuzzle, actions: Action[], from?: NineLivesState): { s
   return { steps, state: s };
 }
 
+/** A step under the rules that check each set: what the board holds, what is left, what came back. */
+type CheckedStep = ({ move: NineLivesMove } | { hint: true }) & {
+  ok: boolean;
+  reason?: string;
+  reveal?: unknown;
+  cells: string;
+  hinted: number[];
+  lives: number;
+  hintsLeft: number;
+  wrong: unknown[];
+  end: "solved" | "missed" | null;
+};
+
+function playNine(p: NineLivesPuzzle, actions: Action[]): CheckedStep[] {
+  let s = nineLives.init(p, NINE_RULES);
+  return actions.map((action): CheckedStep => {
+    const a = action === "hint" ? nineLives.hint(p, s)! : nineLives.apply(p, s, action, 0);
+    if (a.ok) s = a.state;
+    const shown = nineLives.publicState(p, s) as { lives: number; hintsLeft: number; wrong: unknown[] };
+    return {
+      ...(action === "hint" ? { hint: true as const } : { move: action }),
+      ok: a.ok,
+      ...(a.ok ? (a.reveal === undefined ? {} : { reveal: a.reveal }) : { reason: a.reason }),
+      cells: text(s.cells),
+      hinted: [...s.hinted],
+      lives: shown.lives,
+      hintsLeft: shown.hintsLeft,
+      wrong: shown.wrong,
+      end: a.ok && a.end ? (a.end as "solved" | "missed") : null,
+    };
+  });
+}
+
 export function rulesVectors(): unknown {
   const p = SAMPLE;
   const open = p.givens.flatMap((d, i) => (d === 0 ? [i] : []));
@@ -71,6 +104,14 @@ export function rulesVectors(): unknown {
     ["a full grid with a mistake goes on until it is fixed", [...allButLast, wrong(last), right(last)]],
     ["a hint on a full wrong grid fixes it", [...allButLast, wrong(last), "hint"]],
   ];
+  const nine: [string, Action[]][] = [
+    ["right numbers lock and cost nothing; a given, a locked cell and clear are refused", [right(a), wrong(a), { k: "clear", i: a }, { k: "clear", i: b }, { k: "set", i: given, d: 1 }]],
+    ["a wrong number costs a life and comes back out; the same one again costs another", [wrong(a), wrong(a), right(a)]],
+    ["a hint costs a life, and never the last: eight, then refused; the ninth cost, a miss, ends it", [...Array<Action>(9).fill("hint"), wrong(last), right(last), "hint"]],
+    ["nine misses end it, with the solution", open.slice(0, 9).map(wrong)],
+    ["misses and hints share the nine, and the solve counts on the last life", [...open.slice(0, 5).map(wrong), "hint", "hint", "hint", "hint", ...open.map(right)]],
+    ["a hint that fills the last cell solves it", [...allButLast, "hint"]],
+  ];
   const wire = play(p, [right(a), wrong(b), "hint"]).state;
   return {
     about: "Nine Lives rules (apps/play-api/src/daily/nine-lives/vectors.ts). Cells are 81 digits, 0 empty.",
@@ -80,6 +121,7 @@ export function rulesVectors(): unknown {
       moves: [right(a), { k: "clear", i: a }],
     },
     cases: cases.map(([name, actions]) => ({ name, givens: text(p.givens), steps: play(p, actions).steps })),
+    nine: nine.map(([name, actions]) => ({ name, givens: text(p.givens), steps: playNine(p, actions) })),
   };
 }
 
