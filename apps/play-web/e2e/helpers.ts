@@ -86,7 +86,7 @@ export async function closeAll(...contexts: BrowserContext[]) {
  * test sends, and what the table sent back. Like the room, it greets every connection (the table
  * may open more than one) with everything so far; the table already ignores what it has seen.
  */
-export async function standInServer(page: Page): Promise<{ send: (m: ServerMessage) => void; sent: ClientMessage[] }> {
+export async function standInServer(page: Page): Promise<{ send: (m: ServerMessage) => void; sent: ClientMessage[]; settle: () => void }> {
   const open = new Set<WebSocketRoute>();
   const said: ServerMessage[] = [];
   const sent: ClientMessage[] = [];
@@ -107,5 +107,11 @@ export async function standInServer(page: Page): Promise<{ send: (m: ServerMessa
       for (const ws of open) ws.send(JSON.stringify(m));
     },
     sent,
+    // As a room greets a page that was closed: with its last snapshot, not the events before it
+    // again (a table opened fresh would play them, a second after it opened).
+    settle: () => {
+      const last = said.findLast((m) => m.t === "snapshot");
+      said.splice(0, said.length, ...(last ? [last] : []));
+    },
   };
 }
