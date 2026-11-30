@@ -119,11 +119,8 @@ export const DISH_SINCE = "1.2";
  */
 export const BIRDWATCH_SINCE = "1.4";
 
-/**
- * Where the next app version stands, said after "in 1.4" on the site while Apple reviews it. When
- * 1.4 is on the App Store, the lines that use it change to say what the app has.
- */
-export const IN_REVIEW = "now in App Review";
+/** The Apple TV app's App Store page. 1.4 is its first version there, since 30 November 2026. */
+export const APPLE_TV_URL = "https://apps.apple.com/us/app/pounce-family-games/id6829560061";
 
 /** The first App Store version with Toy Tumble. Until then it plays in the browser only. */
 export const TUMBLE_SINCE = "1.4";
@@ -218,7 +215,7 @@ function getButton(install: Install, invite: string | null, opts: { game?: strin
   const web = opts.web ? escapeHtml(opts.web) : null;
   if (web && opts.game && browserOnly(install, opts.game)) {
     // No app plays it yet, not even the beta: the browser is the way in for everyone.
-    const when = install.viewer === "other" ? "" : `\n<p class="note">${escapeHtml(gameTitle(opts.game))} is coming to the iPhone app in ${GAME_SINCE[opts.game] ?? "a later version"}, ${IN_REVIEW}.</p>`;
+    const when = install.viewer === "other" ? "" : `\n<p class="note">${escapeHtml(gameTitle(opts.game))} is coming to the iPhone app in ${GAME_SINCE[opts.game] ?? "a later version"}.</p>`;
     return `<a class="go web" href="${web}">Play in your browser</a>${when}`;
   }
   const to = store(install, opts.game);

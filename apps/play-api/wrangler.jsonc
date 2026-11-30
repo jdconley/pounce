@@ -74,7 +74,7 @@
     // app opened by a /tv/ link does nothing, while the web page works.
     "TV_APPLINKS": "on",
     // Purrtrait's TV QR links (/e/*) open the app. On since 27 November 2026, while 1.4 (the first
-    // version that draws Purrtrait) is in App Review, so the reviewers' scans open the app and
+    // version that draws Purrtrait) was in App Review, so the reviewers' scans open the app and
     // Apple's CDN has the association before release. Until 1.4 is out, a 1.2 app opened by an /e/
     // link can't draw it; without the app, the link opens the web player (Purrtrait design §5.2).
     "PURRTRAIT_APPLINKS": "on",
