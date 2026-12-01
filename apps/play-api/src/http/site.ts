@@ -115,7 +115,7 @@ const supportHtml = (newer: readonly string[]): string =>
 <p>Four new puzzles every day, the same for the whole family. In the iPhone and iPad app they're on Home. In a browser, go to <a href="/play/daily">play.conleychaos.com/play/daily</a>, or tap Open the Dish on Home there.</p>
 <ul>
 <li>Sniff: find the five-letter word in six tries. Each guess shows which letters are in the word, and which are in the right spot.</li>
-<li>Nine Lives: fill the grid so every row, column and box has 1 to 9 once. In a browser you get three lives and three free hints: a wrong number turns red and costs a life, and the third ends the puzzle. The iPhone and iPad app gets them in 1.4.</li>
+<li>Nine Lives: fill the grid so every row, column and box has 1 to 9 once. In a browser you get nine lives: a wrong number turns red and costs one, and so does a hint. Out of lives ends the puzzle. Pencil a number to test an idea; it isn't checked. The iPhone and iPad app gets this in 1.4.</li>
 <li>Cat Nap: put one cat in each row, column and patch. No two cats touch, not even at a corner.</li>
 <li>Box Fort: drag each set of pieces onto the rug. A full row or column clears and scores. It ends when nothing fits.</li>
 <li>One try a day at each puzzle. In a browser, the clock counts only the time you're playing, so it stops when you leave. The app's clock does the same from 1.4. A hint in Cat Nap, or in Nine Lives in the app, adds 30 seconds.</li>
@@ -231,7 +231,7 @@ export function robotsTxt(origin: string): Response {
  */
 export function llmsTxt(origin: string, consent = true, daily = false, birdwatch = false, tumble = false, purrtrait = false): Response {
   const dish = daily
-    ? `\n\nThe Daily Dish is four new puzzles every day, the same for the whole family: Sniff (find a five-letter word in six tries), Nine Lives (a number grid, with three lives and three free hints a day in the browser, and in the app from 1.4), Cat Nap (one cat in each row, column and patch, no two touching) and Box Fort (drag block pieces onto a rug and clear lines). A family board shows how everyone you play with did today, and a TV can show it. The server checks every move and works out every result. The puzzles play in the iPhone and iPad app and in the browser at ${origin}/play/daily.`
+    ? `\n\nThe Daily Dish is four new puzzles every day, the same for the whole family: Sniff (find a five-letter word in six tries), Nine Lives (a number grid, with nine lives, where a wrong number or a hint costs one, in the browser, and in the app from 1.4), Cat Nap (one cat in each row, column and patch, no two touching) and Box Fort (drag block pieces onto a rug and clear lines). In Nine Lives, pencil a number to test an idea; it isn't checked. The app gets that in 1.4. A family board shows how everyone you play with did today, and a TV can show it. The server checks every move and works out every result. The puzzles play in the iPhone and iPad app and in the browser at ${origin}/play/daily.`
     : "";
   const kinds = [
     "Cat Tower, a rummy-style card game for two to six players where your cats climb a ten-shelf tower",

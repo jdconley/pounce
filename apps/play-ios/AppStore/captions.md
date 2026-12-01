@@ -12,7 +12,7 @@ and every shot was taken again from the 1.4 build.
 | 3 | New: Purrtrait, draw for the room | The drawer's phone: "kitten" and a cat half drawn, the colours, Got it | Purrtrait: one phone draws, the TV shows it, the room guesses out loud (`GameCatalog.purrtrait`, `HowToGuide`) |
 | 4 | Birdwatch, play as a team | Birdwatch mid-trick: three cards on the sill, the bid, trump, the two team scores and a hand with the Bird | Birdwatch: two teams of two at four players (`HowToGuide.birdwatch`), cards you can't play dimmed |
 | 5 | Four new puzzles every day | The Daily Dish: Sniff, Nine Lives, Cat Nap and Box Fort, all done, and the family board | The Daily Dish: four puzzles a day (`DailyCatalog`), a board of you and the people you have a streak with, and a streak per puzzle |
-| 6 | Three lives, free hints | Nine Lives, half filled: three cat heads for lives, Hint with 3 left | Nine Lives rules: `lifeCount = 3`, `hintCount = 3` (`NineLivesRules`) |
+| 6 | Nine lives, use them well | Nine Lives, half filled: nine cat heads for lives, Pencil, Hint with a cat head | Nine Lives rules: `nine`, a wrong number or a hint costs a life (`NineLivesRules`) |
 | 7 | Play your person. Keep the streak. | The Us screen: a 128-day streak with one person | Pair streaks, gifts and the cat condo |
 | 8 | Room for the whole family | A full lobby: five people and a House Cat | Six seats at a card table, ten at Purrtrait; House Cat bots fill empty ones |
 | 9 | Safe for kids. No chat. No ads. | A child's first launch: pick a cat, a name from the list | No chat in the app, no ad SDK, under-13 names come from a list |
