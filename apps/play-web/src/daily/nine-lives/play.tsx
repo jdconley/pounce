@@ -5,14 +5,15 @@
  *
  * The status row between the quilt and the keys (beside the quilt on wide screens, above the keys)
  * holds the lives (nine cats' heads, or three on the older lives rules) and, in the same room, the
- * one line the board ever says: "Out of lives", or "Not quite" for a run on the first rules. The
+ * lines the board says: "Out of lives", "Not quite" for a run on the first rules, and each of its
+ * two tips, once, in the heads' place for a moment (a tip never covers a control). The
  * Hint button shows what a hint costs: a cat's head (nine), or the hints left (lives).
  */
-import { useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { buzz } from "../../lib/haptics";
 import { play } from "../../lib/sound";
-import { learnTip, Tip, useTipsVersion } from "../../ui/common";
+import { learnTip, tipLearned } from "../../ui/common";
 
 import { LifeIcon, Lives, NineLivesGrid, PawDefs, PawTile } from "./grid";
 import {
@@ -53,13 +54,11 @@ import type { NineLivesDriver } from "./local";
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
 
-/** The first life gone, to a miss or a hint (the nine rules): one tip, once. */
-const COST_TIP = "nine-lives.cost";
-const COST_TIP_TEXT = "A miss or a hint costs a life.";
-
-/** The first time Pencil goes on: what it is for. Writing with it learns it. */
-const PENCIL_TIP = "nine-lives.pencil";
-const PENCIL_TIP_TEXT = "Pencil isn't checked.";
+/** The first life gone, to a miss or a hint (the nine rules), and the first time Pencil goes on. */
+const TIPS = {
+  cost: { id: "nine-lives.cost", text: "A miss or a hint costs a life." },
+  pencil: { id: "nine-lives.pencil", text: "Pencil isn't checked." },
+} as const;
 
 /**
  * `run`: what this device keeps the player's notes and pencil under. `playing` false: the run has ended (the host keeps the board up under its end screen), so the
@@ -72,13 +71,39 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
     return run && (props.playing ?? true) ? restore(v, loadPad(run)) : v;
   });
   const [asking, setAsking] = useState(false);
-  useTipsVersion();
+  /** The tip in the lives' row. Its time is its animation's (`nl-line`, which waits for the head to go). */
+  const [line, setLine] = useState<keyof typeof TIPS | null>(null);
+  const lineUp = useRef(false);
   const solved = isSolved(view);
   const out = isOut(view);
   const lives = hasLives(view);
   const nine = hintCostsLife(view);
-  const lost = nine && view.lives! < LIVES.nine;
   const live = (props.playing ?? true) && !solved && !out;
+
+  /** A tip shows, the first time ever on this device. */
+  const showLine = (tip: keyof typeof TIPS): void => {
+    if (!live || tipLearned(TIPS[tip].id)) return;
+    lineUp.current = false;
+    setLine(tip);
+  };
+  const endLine = (tip: keyof typeof TIPS): void => setLine((l) => (l === tip ? null : l));
+  /** A press on a key or a cell ends the cost's line, once it is up. */
+  const pressed = (): void => {
+    if (lineUp.current) endLine("cost");
+  };
+  useEffect(() => {
+    if (view.pencilOn) showLine("pencil");
+    else endLine("pencil");
+  }, [view.pencilOn]);
+  // A life went: the heads are back at once to show it, and the first time, the line after.
+  const livesWere = useRef(view.lives);
+  useEffect(() => {
+    const went = view.lives !== null && livesWere.current !== null && view.lives < livesWere.current;
+    livesWere.current = view.lives;
+    if (!went) return;
+    if (lineUp.current) setLine(null);
+    if (nine) showLine("cost");
+  }, [view.lives]);
 
   // The pad is kept on this device while the run goes on, and goes with it.
   useEffect(() => {
@@ -109,7 +134,6 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
       if (lives) {
         // Every set goes at once: its answer (right, or a life) is what the board waits for.
         void Promise.resolve(props.driver.send(m, true)).then(() => setView((v) => answered(v, m)));
-        if (lost) learnTip(COST_TIP);
         play("tick", 0.5);
         buzz("tap");
       } else {
@@ -119,7 +143,7 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
         buzz(clash ? "nope" : "tap");
       }
     } else if (step.view.pencilOn && step.view !== view) {
-      learnTip(PENCIL_TIP);
+      endLine("pencil");
       play("tick", 0.35);
       buzz("tap");
     }
@@ -141,6 +165,7 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
       setView(move(view, arrow[0], arrow[1]));
     } else if (/^[1-9]$/.test(e.key)) {
       e.preventDefault();
+      pressed();
       apply(press(view, Number(e.key)));
     } else if (e.key === "Backspace" || e.key === "Delete" || e.key === "0") {
       e.preventDefault();
@@ -154,12 +179,12 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
 
   const askHint = async (): Promise<void> => {
     if (asking || !live || hintsSpent(view)) return;
-    if (lost) learnTip(COST_TIP);
     setAsking(true);
     try {
       const r = await props.driver.hint();
       if (r) {
         setView((v) => reveal(v, r));
+        endLine("pencil");
         if (nine) {
           // A life goes, as it does for a miss: the head pops off the row.
           play("nope", 0.6);
@@ -178,20 +203,39 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
   const said = view.missed && view.wrong[view.missed.cell] && !out ? `${view.wrong[view.missed.cell]}, wrong. ${view.lives} ${view.lives === 1 ? "life" : "lives"} left` : "";
   const message = out ? "Out of lives" : notQuite(view) ? "Not quite" : "";
   const spent = hintsSpent(view);
+  const shown = live ? line : null;
 
   return (
     <div class={`nl-play${lives ? " nl-has-lives" : ""}${view.pencilOn ? " nl-pencilling" : ""}`}>
       <PawDefs />
       <div class="nl-layout">
         <div class="nl-board-slot">
-          <NineLivesGrid view={view} solved={solved} onTap={(cell) => live && setView(tap(view, cell))} onKey={onKey} onGone={(cell) => setView((v) => dropWrong(v, cell))} />
+          <NineLivesGrid view={view} solved={solved} onTap={(cell) => {
+              if (!live) return;
+              pressed();
+              setView(tap(view, cell));
+            }} onKey={onKey} onGone={(cell) => setView((v) => dropWrong(v, cell))} />
         </div>
         <div class="nl-side">
-          <div class={`nl-status${message ? " nl-saying" : ""}`}>
+          <div class={`nl-status${message ? " nl-saying" : ""}${shown ? ` nl-lining nl-lining-${shown}` : ""}`}>
             {heads}
             <div class={`nl-not-quite${message ? " nl-show" : ""}`} key={out ? "out" : view.notQuiteBump} role="status" aria-live="polite">
               {message}
             </div>
+            {shown ? (
+              <div
+                class="nl-line"
+                key={shown}
+                aria-hidden="true"
+                onAnimationStart={() => {
+                  lineUp.current = true;
+                  learnTip(TIPS[shown].id);
+                }}
+                onAnimationEnd={() => setLine(null)}
+              >
+                {TIPS[shown].text}
+              </div>
+            ) : null}
           </div>
           <div class={`nl-keys${view.notesOn ? " nl-notes-on" : ""}`}>
             {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((d) => {
@@ -205,7 +249,10 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
                   data-key={d}
                   disabled={done || tried || !live}
                   aria-label={mode === "pencil" ? `Pencil ${d}` : mode === "notes" ? `Note ${d}` : String(d)}
-                  onClick={() => apply(press(view, d))}
+                  onClick={() => {
+                    pressed();
+                    apply(press(view, d));
+                  }}
                 >
                   {mode === "pencil" ? (
                     <span class="nl-pencil-key">
@@ -284,8 +331,9 @@ export function NineLivesPlay(props: { puzzle: Puzzle; state?: BoardState; drive
       <span class="sr-only" role="status">
         {said}
       </span>
-      <Tip id={PENCIL_TIP} anchor="nl-pencil" text={PENCIL_TIP_TEXT} show={view.pencilOn && live} />
-      <Tip id={COST_TIP} anchor="nl-lives" text={COST_TIP_TEXT} show={lost && live && !view.pencilOn} />
+      <span class="sr-only" role="status">
+        {shown ? TIPS[shown].text : ""}
+      </span>
     </div>
   );
 }

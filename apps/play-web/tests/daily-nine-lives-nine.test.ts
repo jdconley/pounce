@@ -130,7 +130,9 @@ const ask = async () => {
   await act(async () => hintButton().click());
   await act(async () => {});
 };
-const tips = () => [...document.querySelectorAll(".tip span")].map((t) => t.textContent);
+/** The tip in the lives' row, and its animation as it starts and ends. */
+const tips = () => [...document.querySelectorAll(".nl-line, .tip span")].map((t) => t.textContent);
+const line = (type: "animationstart" | "animationend") => act(() => void document.querySelector(".nl-line")!.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { animationName: "nl-line" })));
 const TIP = "A miss or a hint costs a life.";
 
 describe("the play screen under the nine rules", () => {
@@ -151,7 +153,10 @@ describe("the play screen under the nine rules", () => {
     expect(lives().getAttribute("aria-label")).toBe("8 lives left");
     expect(root!.querySelectorAll(".nl-life-pop")).toHaveLength(1);
     expect(tips()).toEqual([TIP]);
-    // The next action learns it.
+    // Up, then its time is over; the next life lost shows no more.
+    line("animationstart");
+    line("animationend");
+    expect(tips()).toEqual([]);
     await ask();
     expect(tips()).toEqual([]);
     expect(root!.querySelectorAll(".nl-lost")).toHaveLength(2);
@@ -172,6 +177,26 @@ describe("the play screen under the nine rules", () => {
     click(key(wrongOf(i)));
     await fake.answer([{ k: "wrong", i, d: wrongOf(i), lives: 8 }]);
     expect(tips()).toEqual([TIP]);
+    // Said once, for a screen reader; in the lives' row, over nothing.
+    expect([...root!.querySelectorAll(".sr-only")].map((e) => e.textContent)).toContain(TIP);
+    expect(document.querySelector(".nl-status .nl-line")).not.toBeNull();
+    // A press before it is up (the head is still going) doesn't lose it; one after ends it, and plays.
+    click(cell(open[1]!));
+    expect(tips()).toEqual([TIP]);
+    line("animationstart");
+    click(cell(open[2]!));
+    expect(tips()).toEqual([]);
+    expect(cell(open[2]!).getAttribute("aria-current")).toBe("true");
+  });
+
+  test("a life lost while the line is up brings the heads back, and it never shows again", async () => {
+    const fake = fakeSession();
+    mount(fake.session);
+    await ask();
+    line("animationstart");
+    await ask();
+    expect(tips()).toEqual([]);
+    expect(lives().getAttribute("aria-label")).toBe("7 lives left");
   });
 
   test("at one life the Hint button is disabled", async () => {

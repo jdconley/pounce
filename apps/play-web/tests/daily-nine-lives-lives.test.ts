@@ -253,7 +253,7 @@ const key = (d: number) => root!.querySelector<HTMLButtonElement>(`[data-key="${
 const hintButton = () => root!.querySelector<HTMLButtonElement>("#nl-hint")!;
 const lives = () => root!.querySelector(".nl-lives")!;
 const click = (el: HTMLElement) => act(() => el.click());
-const tips = () => [...document.querySelectorAll(".tip span")].map((t) => t.textContent);
+const tips = () => [...document.querySelectorAll(".nl-line")].map((t) => t.textContent);
 
 describe("the play screen under the lives rules", () => {
   test("shows three lives and three hints; old runs show neither", () => {
