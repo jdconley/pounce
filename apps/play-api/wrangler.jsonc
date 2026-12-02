@@ -110,12 +110,16 @@
     // waiting for Apple, add "APP_MINIMUM_FORCE": "on" as well, and only when that version
     // really can be downloaded: everyone below it is locked out until they update.
     //
-    // Overrides the version apps are told is the newest, for the soft "a new Pounce is ready"
-    // card only ("1.2"), or "off" to say nothing. Empty: what Apple's public lookup for the
-    // app's id last said (asked in the background at most every six hours, never while a
-    // request waits). Until the app is listed the lookup finds nothing, and no app is told a
-    // newer version exists. It never enforces the minimum and no update push goes by it.
-    "APP_LATEST": ""
+    // The version on the App Store, in the server's own word. Apps are told it is the newest (the
+    // soft "a new Pounce is ready" card and a table's "Update to join"), over what Apple's lookup
+    // says. The site and invite pages use Apple's answer, and this only when Apple can't be heard
+    // (the lookup can fail from Cloudflare; GET /v1/app?why=1 shows how the last ask went). "off"
+    // says nothing; empty leaves it all to Apple. It never enforces the minimum and no update
+    // push goes by it.
+    // It tells apps a version exists, so it must never be ahead of the App Store: bump it only
+    // after Apple's own lookup (https://itunes.apple.com/lookup?id=6829560061) shows the new
+    // version, in the release-live pass that updates the sites, never in the release PR.
+    "APP_LATEST": "1.4"
   },
   // The first-run funnel (src/funnel, docs/funnel.md): anonymous devices and when each first
   // reached each step, queried by hand with `wrangler d1 execute conleychaos-play-funnel --remote`.

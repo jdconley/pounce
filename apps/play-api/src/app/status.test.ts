@@ -18,6 +18,7 @@ import {
   RETIRED_SNAPSHOT,
   storeId,
   storeVersion,
+  offered,
   type LookupRecord,
   type Remembered,
 } from "./status";
@@ -460,7 +461,11 @@ describe("appStatus", () => {
   });
 
   test("before release: only where the beta is, and no store link to a listing that isn't there", () => {
-    expect(appStatus({ APP_STORE_URL: STORE, TESTFLIGHT_URL: BETA, APP_MINIMUM: "1.1" }, both(null))).toEqual({ testflightUrl: BETA });
+    expect(appStatus({ APP_STORE_URL: "", TESTFLIGHT_URL: BETA, APP_MINIMUM: "1.1" }, both(null))).toEqual({ testflightUrl: BETA });
+  });
+
+  test("APP_STORE_URL is set only once the app is out: its listing, even when Apple can't be heard", () => {
+    expect(appStatus({ APP_STORE_URL: STORE, TESTFLIGHT_URL: BETA, APP_MINIMUM: "1.1" }, both(null))).toEqual({ storeUrl: STORE, testflightUrl: BETA });
   });
 
   test("once the store has a version: that version and its listing", () => {
@@ -586,5 +591,26 @@ describe("each lookup writes down how it ended (GET /v1/app?why=1)", () => {
     c.pass(FOUND_TTL_S * 1000);
     await refreshLookup({}, kept, fetcher, c.now);
     expect(recordIn(kept)).toMatchObject({ version: "1.2", ok: false, last: { result: "http_error", status: 403 } });
+  });
+});
+
+describe("offered: the version the pages go by", () => {
+  test("Apple's answer, else APP_LATEST, else nothing", () => {
+    expect(offered(known({ APP_LATEST: "1.4" }, "1.5"))).toBe("1.5");
+    expect(offered(known({ APP_LATEST: "1.4" }, null))).toBe("1.4");
+    expect(offered(known({}, "1.2"))).toBe("1.2");
+    expect(offered(known({}, null))).toBeNull();
+    expect(offered(known({ APP_LATEST: "off" }, null))).toBeNull();
+  });
+
+  test("with no memory at all (no cache, no isolate map that works), APP_LATEST still answers", async () => {
+    const broken: Remembered = { get: () => Promise.reject(new Error("no cache")), put: () => Promise.reject(new Error("no cache")) };
+    const { fetcher } = apple(403);
+    const bg = later();
+    const store = await storeVersion({ APP_LATEST: "1.4" }, broken, fetcher, clock().now, bg.background);
+    await bg.settle();
+    expect(store).toBeNull();
+    expect(offered(known({ APP_LATEST: "1.4" }, store))).toBe("1.4");
+    expect(enforcedMinimum({ APP_MINIMUM: "1.2" }, known({ APP_LATEST: "1.4" }, store))).toBeNull();
   });
 });
