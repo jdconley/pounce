@@ -27,6 +27,9 @@
   height: 100%;
 }
 
+/* The quilt takes what the status row (50px, whatever it shows), the keys and the tools leave, down
+   to 200px. The Dish's header goes compact on a short window so that's room enough: the screen never
+   scrolls under a press. */
 .nl-board-slot {
   container-type: inline-size;
   width: max(200px, min(var(--nl-w), 100cqh - var(--nl-key) * 1.1 - 50px - 56px - 34px));
@@ -338,7 +341,9 @@ span.nl-cell {
 .nl-status {
   display: grid;
   place-items: center;
+  flex: none;
   height: 50px;
+  overflow: hidden;
 }
 
 .nl-status > * {

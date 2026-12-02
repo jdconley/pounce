@@ -692,6 +692,30 @@
   font-size: 0.75em;
 }
 
+/* A short window (a phone, more so at large text): the header gives the puzzle its room. The title
+   and its number stay on one line, shrunk to fit beside the clock, never wrapped or clipped. Every
+   game's title takes the size the longest needs ("Nine Lives 999", 14 characters), so the Dish's
+   puzzles share one header. */
+@media (max-height: 760px) {
+  .dd-play-title {
+    flex-wrap: nowrap;
+  }
+
+  .dd-play-title h1 {
+    flex: 0 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+    font-size: min(1.5rem, (100cqw - 140px) / 14 * 1.85);
+    text-wrap: nowrap;
+  }
+
+  .dd-play-title .dd-clock {
+    flex: none;
+    min-width: 4.2em;
+    font-size: min(1.05rem, 22px);
+  }
+}
+
 .dd-clock {
   min-width: 4.2rem;
   padding: 2px 12px;

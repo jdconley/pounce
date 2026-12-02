@@ -39,18 +39,49 @@ async function fits(page: Page, words: string) {
   expect(await line.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), "nothing clipped").toBe(true);
 }
 
-const places = (page: Page) => page.locator(".nl-board, .nl-keys, .nl-tools").evaluateAll((els) => els.map((el) => JSON.stringify(el.getBoundingClientRect())));
+const places = (page: Page) => page.locator(".nl-board, .nl-status, .nl-keys, .nl-tools").evaluateAll((els) => els.map((el) => JSON.stringify(el.getBoundingClientRect())));
+
+/** The puzzle's screen fits its window: nothing to scroll, so nothing a press could scroll away. */
+async function stillScreen(page: Page) {
+  const screen = page.locator(".dd-play");
+  expect(await screen.evaluate((el) => [el.scrollTop, Math.max(0, el.scrollHeight - el.clientHeight)]), "the screen scrolls").toEqual([0, 0]);
+}
+
+/** A short window's header: the title and its number on one line, whole. */
+async function oneLineTitle(page: Page) {
+  const h1 = page.locator(".dd-play-title h1");
+  const [lines, clipped] = await h1.evaluate((el) => [el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight), el.scrollWidth - el.clientWidth]);
+  expect(lines, "the title wraps").toBeLessThan(1.5);
+  expect(clipped, "the title is cut off").toBeLessThanOrEqual(0);
+}
+
+/**
+ * Which puzzle: today's, and one numbered 100 (the title a day's number makes wider wraps at a small
+ * width and large text), so the layout is checked whatever the day.
+ */
+const PUZZLES = [null, 100] as const;
 
 for (const [name, viewport] of Object.entries(SIZES)) {
   for (const big of name === "320" || name === "se" ? [false, true] : [false]) {
-    test(`Nine Lives' tips cover no control at ${name}${big ? ", largest text" : ""}`, async ({ browser }, info) => {
+    for (const number of PUZZLES) {
+    test(`Nine Lives' tips cover no control at ${name}${big ? ", largest text" : ""}${number ? `, puzzle ${number}` : ""}`, async ({ browser }, info) => {
       test.skip(info.project.name !== "laptop-chrome", "sizes of its own");
+      test.skip(number !== null && !big && name !== "320", "a long title matters where the bar is narrow");
       const tess = await newPlayer(browser, "Tess", { context: { viewport, hasTouch: viewport.width < 1200 } });
       const { page } = tess;
+      if (number) {
+        await page.route(/\/v1\/daily\/nine-lives\/start/, async (route) => {
+          const res = await route.fetch();
+          await route.fulfill({ response: res, json: { ...(await res.json()), number } });
+        });
+      }
       if (big) await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => (document.documentElement.style.fontSize = "200%")));
       if (big) await page.reload();
       const solution = await openToday(page);
+      if (number) await expect(page.locator(".dd-play-title")).toContainText(String(number));
       const open = (await readBoard(page)).filter((c) => c.d === 0).map((c) => c.i);
+      await stillScreen(page);
+      if (viewport.height <= 760) await oneLineTitle(page);
       const before = await places(page);
 
       // Pencil, the first time: its line, and nothing covered or moved.
@@ -61,6 +92,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       expect(await covered(page)).toEqual([]);
       await fits(page, "Pencil isn't checked.");
       expect(await places(page)).toEqual(before);
+      await stillScreen(page);
       if (process.env.TIP_SHOTS) await page.screenshot({ path: `${process.env.TIP_SHOTS}/web-pencil-${name}${big ? "-largest-text" : ""}.png` });
       // Seven, under where the tip's X used to be: it writes, and the heads are back.
       await cell(page, open[0]!).click();
@@ -81,6 +113,8 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await expect(page.getByText("A miss or a hint costs a life.").first()).toBeVisible();
       expect(await covered(page)).toEqual([]);
       await fits(page, "A miss or a hint costs a life.");
+      expect(await places(page)).toEqual(before);
+      await stillScreen(page);
       if (process.env.TIP_SHOTS) await page.screenshot({ path: `${process.env.TIP_SHOTS}/web-cost-${name}${big ? "-largest-text" : ""}.png` });
       // A press ends it early and does what it means.
       const free = (await readBoard(page)).find((c) => c.d === 0 && c.i !== open[0])!.i;
@@ -90,6 +124,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await expect(lives(page)).toHaveAccessibleName("7 lives left");
       await closeAll(tess.context);
     });
+    }
   }
 }
 
