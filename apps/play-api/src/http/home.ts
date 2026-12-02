@@ -11,14 +11,12 @@
  *
  * With the Daily Dish (`DAILY` on) the page also shows the four daily puzzles, in the app since
  * 1.2 and in the browser. With Birdwatch or Toy Tumble in `GAMES` it shows that game too, and
- * Purrtrait while its tables can be dealt (`GAMES` and `TV`). They are in the browser only until an
- * App Store version has them (`GAME_SINCE` in links.ts), so the page says they come to the app in
- * 1.4, and the App Store app's own description and structured data leave them
- * out. Purrtrait starts on a TV, so its card shows the browser TV page and sends
- * people there.
+ * Purrtrait while its tables can be dealt (`GAMES` and `TV`). All three are in the iPhone and iPad
+ * app since 1.4 (on the App Store since 2 December 2026), the Apple TV app and the browser.
+ * Purrtrait starts on a TV, so its card shows the browser TV page and sends people there.
  */
 import { CACHE, css, escapeHtml, shell } from "./layout";
-import { APPLE_TV_URL, appStoreId, BIRDWATCH_SINCE, https, PURRTRAIT_SINCE, TUMBLE_SINCE } from "./links";
+import { APPLE_TV_URL, appStoreId, https } from "./links";
 import { MEDIA } from "./site-media";
 
 import type { Install } from "./links";
@@ -42,25 +40,8 @@ export const DESCRIPTION =
 /** The description with the Daily Dish on, for the page and the app (the Dish is in the app since 1.2). */
 export const DAILY_DESCRIPTION =
   "Family game night, every night. Play Cat Tower and Tuna Tiles together, and four new puzzles every day. Free on iPhone, iPad and in any web browser.";
-/**
- * The page's description with Birdwatch on, and with the Daily Dish too (as in production). Birdwatch
- * is only in the browser, so it is named apart from what the app has. The app's own description
- * never names it until an App Store version has it.
- */
-export const BIRDWATCH_DESCRIPTION =
-  "Family game night, every night. Cat Tower, Tuna Tiles and four new puzzles a day on iPhone, iPad and the web, and now Birdwatch in your browser. All free.";
-/** The page's description with Birdwatch on and the Daily Dish off. */
-export const BIRDWATCH_ONLY_DESCRIPTION =
-  "Family game night, every night. Cat Tower and Tuna Tiles on iPhone, iPad and the web, and now Birdwatch, a team card game, in your browser. All free.";
-/**
- * The page's description with Birdwatch, Toy Tumble and the Daily Dish on, as in production. Both
- * newer games are only in the browser, so they are named apart from what the app has.
- */
-export const TUMBLE_DESCRIPTION =
-  "Family game night, every night. Cat Tower, Tuna Tiles and daily puzzles on iPhone, iPad and the web, and now Birdwatch and Toy Tumble in your browser. All free.";
-
-/** The games only the browser has, by name, from the flags that are on. */
-export const browserGames = (birdwatch: boolean, tumble: boolean, purrtrait = false): string[] => [
+/** The games after the first two, by name, from the flags that are on. All are in the app since 1.4. */
+export const newerGames = (birdwatch: boolean, tumble: boolean, purrtrait = false): string[] => [
   ...(birdwatch ? ["Birdwatch"] : []),
   ...(tumble ? ["Toy Tumble"] : []),
   ...(purrtrait ? ["Purrtrait"] : []),
@@ -71,32 +52,21 @@ export const and = (names: readonly string[]): string => (names.length < 2 ? (na
 
 /**
  * The page's description with Birdwatch, Toy Tumble, Purrtrait and the Daily Dish on, as in
- * production. The three newer games are only in the browser until 1.4, so they are named apart from
- * what the app has.
+ * production.
  */
 export const PURRTRAIT_DESCRIPTION =
-  "Family game night, every night. Cat Tower, Tuna Tiles and daily puzzles on iPhone, iPad and the web. Birdwatch, Toy Tumble and Purrtrait on web and Apple TV.";
+  "Family game night, every night. Cat Tower, Tuna Tiles, Birdwatch, Toy Tumble and Purrtrait on iPhone, iPad, Apple TV and the web, and four new puzzles a day.";
 
-/** What the page says it is, from the flags that are on. */
+/** What the page, and the app in its structured data, say Pounce is, from the flags that are on. */
 export function pageDescription(daily: boolean, birdwatch: boolean, tumble = false, purrtrait = false): string {
-  if (purrtrait) {
-    const app = daily ? "Cat Tower, Tuna Tiles and daily puzzles" : "Cat Tower and Tuna Tiles";
-    return `Family game night, every night. ${app} on iPhone, iPad and the web. ${and(browserGames(birdwatch, tumble, true))} on web and Apple TV.`;
-  }
-  if (!tumble) {
-    if (birdwatch) return daily ? BIRDWATCH_DESCRIPTION : BIRDWATCH_ONLY_DESCRIPTION;
-    return daily ? DAILY_DESCRIPTION : DESCRIPTION;
-  }
-  if (birdwatch && daily) return TUMBLE_DESCRIPTION;
-  // Room to say what it is only beside the two older games alone.
-  const named = birdwatch ? "Birdwatch and Toy Tumble" : daily ? "Toy Tumble" : "Toy Tumble, a falling-toys battle,";
-  const app = daily ? "Cat Tower, Tuna Tiles and four new puzzles a day" : "Cat Tower and Tuna Tiles";
-  return `Family game night, every night. ${app} on iPhone, iPad and the web, and now ${named} in your browser. All free.`;
+  const newer = newerGames(birdwatch, tumble, purrtrait);
+  if (newer.length === 0) return daily ? DAILY_DESCRIPTION : DESCRIPTION;
+  return `Family game night, every night. ${and(["Cat Tower", "Tuna Tiles", ...newer])} on iPhone, iPad, Apple TV and the web${daily ? ", and four new puzzles a day" : ". All free"}.`;
 }
 
 /** The page's title, from the games that are on. */
 export function pageTitle(birdwatch: boolean, tumble = false, purrtrait = false): string {
-  return `${NAME} | ${and(["Cat Tower", "Tuna Tiles", ...browserGames(birdwatch, tumble, purrtrait)])}`;
+  return `${NAME} | ${and(["Cat Tower", "Tuna Tiles", ...newerGames(birdwatch, tumble, purrtrait)])}`;
 }
 
 /** The web player. Its page is `/play/`; `/play` only redirects there. */
@@ -307,10 +277,7 @@ function head(state: InstallState, origin: string, daily: boolean, birdwatch: bo
   const free = { "@type": "Offer", price: "0", priceCurrency: "USD" };
   const description = pageDescription(daily, birdwatch, tumble, purrtrait);
   const title = pageTitle(birdwatch, tumble, purrtrait);
-  // The browser's games: all of them. The App Store app shares tables for the games it has.
-  const newer = browserGames(birdwatch, tumble, purrtrait);
-  const webGames = and(["Cat Tower", "Tuna Tiles", ...newer]);
-  const shared = newer.length ? "Cat Tower and Tuna Tiles tables are shared with the iPhone app" : "at the same tables as the iPhone app";
+  const webGames = and(["Cat Tower", "Tuna Tiles", ...newerGames(birdwatch, tumble, purrtrait)]);
   const data = {
     "@context": "https://schema.org",
     "@graph": [
@@ -318,8 +285,8 @@ function head(state: InstallState, origin: string, daily: boolean, birdwatch: bo
         "@type": "MobileApplication",
         "@id": `${url}#app`,
         name: NAME,
-        // Only what the App Store's version has: the Dish since 1.2, never Birdwatch, Toy Tumble or Purrtrait before their release.
-        description: daily ? DAILY_DESCRIPTION : DESCRIPTION,
+        // What the App Store's version has: every game since 1.4, and the Dish since 1.2.
+        description,
         url,
         image,
         applicationCategory: "GameApplication",
@@ -332,7 +299,7 @@ function head(state: InstallState, origin: string, daily: boolean, birdwatch: bo
         "@type": "WebApplication",
         "@id": `${url}#web`,
         name: "Pounce",
-        description: `${webGames} in a web browser, ${shared}, with a TV screen at /play/tv${purrtrait ? " where Purrtrait starts" : ""}${daily ? ", and four new puzzles every day at /play/daily" : ""}.`,
+        description: `${webGames} in a web browser, at the same tables as the iPhone app, with a TV screen at /play/tv${purrtrait ? " where Purrtrait starts" : ""}${daily ? ", and four new puzzles every day at /play/daily" : ""}.`,
         url: `${origin}${PLAY}`,
         image,
         applicationCategory: "GameApplication",
@@ -394,19 +361,19 @@ ${puzzle(a.leap, "orange", "Box Fort", "Blocks", "Drag pieces onto the rug. Fill
 </ul>
 <p class="sub">A family board shows how everyone did today, and every puzzle counts toward your streaks.</p>
 <a class="btn web" href="${DISH}">Play today's puzzles</a>
-<p class="dish-note">In the iPhone and iPad app, and in your browser. Nine Lives' nine lives come to the app in 1.4.</p>
+<p class="dish-note">In the iPhone and iPad app, and in your browser.</p>
 </div>
 </section>`;
 }
 
-/** Birdwatch's card, and where it plays today. `wide`: across the whole row, as the last of an odd number. */
+/** Birdwatch's card. `wide`: across the whole row, as the last of an odd number. */
 function birdwatchCard(wide: boolean): string {
-  return `<article class="panel game${wide ? " wide" : ""}"><div class="art lime">${screen(MEDIA.screens.birdwatch, "160px", ALT.birdwatch)}</div><div class="txt"><h3>Birdwatch</h3><p class="meta">Cards, in teams. 4 to 6 players.</p><p>Bid for the hand, take the feeder's extra cards, name trump and win tricks. The Bird is the top trump. With five players, call a card: whoever holds it is your secret partner. Play by Official, Tucker or Friesen rules.</p><p class="where"><a href="${PLAY}">Play it in your browser</a>. Coming to the iPhone and iPad app in ${BIRDWATCH_SINCE}.</p></div></article>`;
+  return `<article class="panel game${wide ? " wide" : ""}"><div class="art lime">${screen(MEDIA.screens.birdwatch, "160px", ALT.birdwatch)}</div><div class="txt"><h3>Birdwatch</h3><p class="meta">Cards, in teams. 4 to 6 players.</p><p>Bid for the hand, take the feeder's extra cards, name trump and win tricks. The Bird is the top trump. With five players, call a card: whoever holds it is your secret partner. Play by Official, Tucker or Friesen rules.</p></div></article>`;
 }
 
-/** Toy Tumble's card: the real-time game, and where it plays today. */
+/** Toy Tumble's card: the real-time game. */
 function tumbleCard(wide: boolean): string {
-  return `<article class="panel game${wide ? " wide" : ""}"><div class="art orange">${screen(MEDIA.screens.tumble, "160px", ALT.tumble)}</div><div class="txt"><h3>Toy Tumble</h3><p class="meta">Falling toys, in real time. 2 to 6 players.</p><p>Everyone plays at once on their own phone, and the TV shows every box. Clear rows to send hairballs to everyone else, and pocket tricks to hit a player or save yourself. Win three rounds to take the game.</p><p class="where"><a href="${PLAY}">Play it in your browser</a>. Also on <a href="${APPLE_TV_URL}">Apple TV</a>. Coming to the iPhone and iPad app in ${TUMBLE_SINCE}.</p></div></article>`;
+  return `<article class="panel game${wide ? " wide" : ""}"><div class="art orange">${screen(MEDIA.screens.tumble, "160px", ALT.tumble)}</div><div class="txt"><h3>Toy Tumble</h3><p class="meta">Falling toys, in real time. 2 to 6 players.</p><p>Everyone plays at once on their own phone, and the TV shows every box. Clear rows to send hairballs to everyone else, and pocket tricks to hit a player or save yourself. Win three rounds to take the game.</p></div></article>`;
 }
 
 /**
@@ -414,7 +381,7 @@ function tumbleCard(wide: boolean): string {
  * link is the browser TV page.
  */
 function purrtraitCard(wide: boolean): string {
-  return `<article class="panel game tvgame${wide ? " wide" : ""}"><div class="art teal">${screen(MEDIA.screens.purrtrait, "(min-width: 640px) 320px, 80vw", ALT.purrtrait)}</div><div class="txt"><h3>Purrtrait</h3><p class="meta">Draw and guess, in one room. 2 to 10 players.</p><p>One player draws a word on their phone, and the TV shows it as it's drawn. Everyone else calls out guesses. Get it first and you both score. Needs a TV or a big screen in the room.</p><p class="where"><a href="${TV}">Start it on the TV page</a> in your browser, or on <a href="${APPLE_TV_URL}">Apple TV</a>. Coming to the iPhone and iPad app in ${PURRTRAIT_SINCE}.</p></div></article>`;
+  return `<article class="panel game tvgame${wide ? " wide" : ""}"><div class="art teal">${screen(MEDIA.screens.purrtrait, "(min-width: 640px) 320px, 80vw", ALT.purrtrait)}</div><div class="txt"><h3>Purrtrait</h3><p class="meta">Draw and guess, in one room. 2 to 10 players.</p><p>One player draws a word on their phone, and the TV shows it as it's drawn. Everyone else calls out guesses. Get it first and you both score. Needs a TV or a big screen in the room.</p><p class="where"><a href="${TV}">Start it on the TV page</a> in your browser, or on <a href="${APPLE_TV_URL}">Apple TV</a>. Everyone joins with the app or a browser.</p></div></article>`;
 }
 
 const COUNT = ["Two", "Three", "Four", "Five"] as const;

@@ -92,6 +92,10 @@ Path: App Information, then **Age Rating**, then **Edit**. This uses Apple's 202
 | User-Generated Content | **Yes** | Players type their own names and table names, and other players at the table see them. In Purrtrait the drawer draws a word, and the drawing shows only on that table's TV until the turn ends. There is no chat and no free text beyond names. |
 | Messaging and Chat | **No** | Nudges and requests to play are fixed messages with no typed text. |
 | Advertising | **No** | |
+| Social Media | **No** | No feed, no public profiles, no followers. Only the people at your tables see you. |
+| Social Media Disabled for Users Under 13 | **No** | There is no social media to turn off. |
+| Shared Location | **No** | No app, web player or server code asks for or reads a location. |
+| Dating and Relationships | **No** | You play with people you invite. There is no matching or discovery. |
 
 ### Mature themes and content (all "None" / "No")
 
@@ -108,6 +112,7 @@ Path: App Information, then **Age Rating**, then **Edit**. This uses Apple's 202
 | Alcohol, Tobacco, or Drug Use or References | None |
 | Medical or Treatment Information | None |
 | Health or Wellness Topics | No |
+| Guns or Other Weapons | None |
 | Simulated Gambling | None (Cat Tower is a card game with no wagers, chips, coins or prizes) |
 | Gambling (real money) | No |
 | Contests | No |
@@ -117,7 +122,7 @@ Path: App Information, then **Age Rating**, then **Edit**. This uses Apple's 202
 
 - **Made for Kids:** **No.** The policy says Pounce is made for adults playing with their families, not for children on their own. Choosing Made for Kids would bring the Kids Category rules.
 - **Age rating override:** none.
-- **Expected result:** App Store Connect computes the rating. With no mature content it should come out at 4+ or 9+. User-generated content may raise it, depending on Apple's current rules. Record the computed rating here once entered.
+- **Computed rating:** 4+ (Brazil A6, Korea ALL, Vietnam 00+), as App Store Connect showed it on 1 December 2026 after the Shared Location and Dating and Relationships questions were answered.
 
 ## Needs JD
 
