@@ -52,7 +52,9 @@ struct NineLivesPlayView: View {
                 let roomy = width > 600
                 let gap: CGFloat = roomy ? 70 : 50
                 let pill = roomy ? PillSize.medium : .small
-                let side = max(200, min(width, geo.size.height - keys - pill.height - 6 - gap - 40))
+                // The quilt takes what the fixed status row, the keys and the tools leave: in a short
+                // window it shrinks rather than push them off screen.
+                let side = max(96, min(width, geo.size.height - keys - pill.height - 6 - gap - 40))
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     grid(side: side)

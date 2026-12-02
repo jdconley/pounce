@@ -27,9 +27,12 @@
   height: 100%;
 }
 
+/* The quilt takes what the status row (50px, whatever it shows), the keys and the tools leave, so
+   the screen never scrolls: a small window at the largest text gets a smaller quilt, not a page to
+   scroll under a press. */
 .nl-board-slot {
   container-type: inline-size;
-  width: max(200px, min(var(--nl-w), 100cqh - var(--nl-key) * 1.1 - 50px - 56px - 34px));
+  width: max(96px, min(var(--nl-w), 100cqh - var(--nl-key) * 1.1 - 50px - 56px - 34px));
 }
 
 .nl-side {
@@ -338,7 +341,9 @@ span.nl-cell {
 .nl-status {
   display: grid;
   place-items: center;
+  flex: none;
   height: 50px;
+  overflow: hidden;
 }
 
 .nl-status > * {
