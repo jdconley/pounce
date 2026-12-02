@@ -15,33 +15,33 @@ The games:
 - **Birdwatch**: a trick-taking card game in teams for four to six. Bid for the hand, take the
   feeder's extra cards, name trump and win tricks; the Bird is the top trump. With five, the bid
   winner calls a card and whoever holds it is their secret partner. Three rule sets: Official,
-  Tucker and Friesen. House Cats fill empty seats. In the browser now at
-  [play.conleychaos.com/play](https://play.conleychaos.com/play), on its TV page and in the Apple TV
-  app; coming to the iPhone and iPad app in 1.4. Design:
+  Tucker and Friesen. House Cats fill empty seats. In the iPhone and iPad app since 1.4, the Apple TV
+  app, and the browser at [play.conleychaos.com/play](https://play.conleychaos.com/play). Design:
   [docs/superpowers/specs/2026-11-25-birdwatch-design.md](docs/superpowers/specs/2026-11-25-birdwatch-design.md).
 - **Toy Tumble**: Pounce's first real-time game, for two to six. Everyone plays at once on their
   own phone or computer, and the TV shows every box. Toys fall into your box; clear rows to send
   hairballs to everyone else, and pocket tricks to hit a player or save yourself. Win three rounds
-  to take the game. House Cats can fill seats at Easy or Quick. In the browser now at
-  [play.conleychaos.com/play](https://play.conleychaos.com/play), on its TV page and in the Apple TV
-  app; coming to the iPhone and iPad app in 1.4. Design:
+  to take the game. House Cats can fill seats at Easy or Quick. In the iPhone and iPad app since
+  1.4, the Apple TV app, and the browser at
+  [play.conleychaos.com/play](https://play.conleychaos.com/play) and its TV page. Design:
   [docs/superpowers/specs/2026-11-26-toy-tumble-design.md](docs/superpowers/specs/2026-11-26-toy-tumble-design.md).
 - **Purrtrait**: a draw-and-guess game for one room, two to ten players. The drawer draws a word
   on their phone, the TV shows the drawing as it is drawn, and everyone else calls out guesses.
   The drawer taps who got it, and both score. It needs a TV or a big screen in the room: it starts
   on the TV, and you join from the TV's code, which changes every 30 seconds. Drawings go only to
-  that TV and are never saved. In the browser now: start it on
-  [play.conleychaos.com/play/tv](https://play.conleychaos.com/play/tv) and draw in a phone's
-  browser, or start it in the Apple TV app. Coming to the iPhone and iPad app in 1.4. Design:
+  that TV and are never saved. Start it in the Apple TV app or on
+  [play.conleychaos.com/play/tv](https://play.conleychaos.com/play/tv), and draw in the iPhone and
+  iPad app (since 1.4) or a phone's browser. Design:
   [docs/superpowers/specs/2026-11-26-purrtrait-design.md](docs/superpowers/specs/2026-11-26-purrtrait-design.md).
 - **The Daily Dish**: four new puzzles every day, the same for the whole family, with a family
   board and streaks. Sniff (find the five-letter word), Nine Lives (a number grid), Cat Nap (one
   cat in each row, column and patch) and Box Fort (drag blocks onto a rug). In the app since 1.2,
   and in the browser at [play.conleychaos.com/play/daily](https://play.conleychaos.com/play/daily).
   The server checks every move and works out every result
-  ([docs/daily-protocol.md](docs/daily-protocol.md)). In the browser (the app in 1.4):
-  Nine Lives has nine lives (a wrong number or a hint costs one), puzzle clocks count only
-  play time, and a puzzle you don't finish ranks below everyone who did, by how far you got.
+  ([docs/daily-protocol.md](docs/daily-protocol.md)). Since 1.4 in the app, and in the browser:
+  Nine Lives has nine lives (a wrong number or a hint costs one) and Pencil to test an idea,
+  puzzle clocks count only play time, and a puzzle you don't finish ranks below everyone who did,
+  by how far you got.
 
 Pounce on the TV: open [play.conleychaos.com/play/tv](https://play.conleychaos.com/play/tv) in a
 browser on the big screen, and each phone (the app since 1.2, or a browser) shows just its own
@@ -59,7 +59,8 @@ version, and a parent decides whether they get turn alerts.
 | 1.1 | Released on the App Store on 16 November 2026 | Tuna Tiles. A faster first game: a House Cat holds a seat. Add players your way: Same room (scan a QR code), Far away (send a link) or This phone (pass and play). Invites that survive installing the app (Paste). A new Home, How to play videos, clearer Settings, tips. |
 | 1.2 | Released on the App Store on 26 November 2026 | Pounce on the TV: your phone shows just your cards, Tap Table for the whole board, and Show on TV by scanning or typing the TV's code. The Daily Dish: Sniff, Nine Lives, Cat Nap and Box Fort, a family board, and streaks. |
 | 1.3 | Never released: pulled from App Review on 27 November 2026 for 1.4 | Birdwatch and the Cat Tower fixes, which shipped in 1.4 instead. |
-| 1.4 | On the App Store for Apple TV since 30 November 2026. iPhone and iPad: not yet | Birdwatch (from 1.3). Toy Tumble, the first real-time game: falling toys, hairballs and tricks, 2 to 6 players at once, every box on the TV. Purrtrait, draw and guess in one room: the drawer draws on their phone, the TV shows it as it's drawn, 2 to 10 players. Both play on the web and its TV page now (Purrtrait since 27 November 2026); Apple TV has both; the iPhone and iPad app gets them in 1.4. Nine Lives with nine lives, where a wrong number or a hint costs one, and Dish clocks that stop when you leave (both in the browser now). |
+| 1.4 | Released on the App Store on 2 December 2026 (iPhone and iPad) and 30 November 2026 (Apple TV, its first version) | Birdwatch (from 1.3). Toy Tumble, the first real-time game: falling toys, hairballs and tricks, 2 to 6 players at once, every box on the TV. Purrtrait, draw and guess in one room: the drawer draws on their phone, the TV shows it as it's drawn, 2 to 10 players. Nine Lives with nine lives, where a wrong number or a hint costs one, and Pencil to test an idea. Dish clocks that stop when you leave. |
+| 1.4.1 (Apple TV) | Released on the App Store on 1 December 2026 | Nine Lives shows nine lives on the TV. |
 
 Every merge to `main` that touches the app builds to TestFlight and goes to the Family and Friends
 group (`apps/play-ios/README.md`, TestFlight). What each App Store version says is kept in the
@@ -109,8 +110,8 @@ lets the local server deal the tile game, Birdwatch, Toy Tumble and Purrtrait as
 `apps/play-ios/scripts/dev-server.sh` passes `tiles,birdwatch,tumble` unless `DEV_SERVER_GAMES`
 says otherwise. Production's `GAMES` in `apps/play-api/wrangler.jsonc` is
 `tiles,birdwatch,tumble,purrtrait`: apps from version 1.1 deal and play the tile game, version 1.0
-never sees a tile table, only 1.3 and the web player see Birdwatch tables, and only 1.4 and the web
-player see Toy Tumble and Purrtrait tables. Only a TV makes a Purrtrait table, so it also needs
+never sees a tile table, only 1.3 and later and the web player see Birdwatch tables, and only 1.4
+and later and the web player see Toy Tumble and Purrtrait tables. Only a TV makes a Purrtrait table, so it also needs
 `TV` on. The web player shows Toy Tumble and Purrtrait on its shelf when it is built with
 `WEB_TUMBLE=on` and `WEB_PURRTRAIT=on`, as the deploy and the e2e runs do.
 
@@ -137,19 +138,16 @@ that updates the sites, never in the release PR. Paste invite and Tuna
 Tiles arrived in 1.1. So while the App Store still has 1.0, a Tuna Tiles invite's button goes to the
 TestFlight beta, and other invites say "tap Join" (or "tap this link again") instead of "tap
 Paste". Once the App Store has 1.1, every invite goes to the App Store with Paste, by itself
-(`GAME_SINCE` and `PASTE_SINCE` in `apps/play-api/src/http/links.ts`). Birdwatch is in TestFlight
-builds from 1.3, but its first App Store version is 1.4 (1.3 was pulled from review): until the
-App Store has 1.4, a Birdwatch invite sends iPhones to the beta and says the game is coming to the
-iPhone app, and the landing page, help and llms.txt say it plays in the browser and comes to the
-app in 1.4. Toy Tumble also needs 1.4, and TestFlight has it
-since 1.4's first beta build cleared review on 27 November 2026, so its invites work as Birdwatch's
-do. A game no app build has yet, the beta included, goes in `BETA_LACKS` (empty now): its invites
+(`GAME_SINCE` and `PASTE_SINCE` in `apps/play-api/src/http/links.ts`). Birdwatch, Toy Tumble
+and Purrtrait need 1.4 (Birdwatch was in TestFlight builds from 1.3, which never reached the App
+Store). Until Apple's lookup named 1.4, their invites sent iPhones to the beta; since 2 December
+2026 they go to the App Store like every other. A game no app build has yet, the beta included, goes in `BETA_LACKS` (empty now): its invites
 offer only Play in your browser, on every device, and say which version brings it to the iPhone. A Purrtrait table has no invite: it is joined only from the code on its TV, so its
 `/j/` page says "Scan the code on the TV.", and the TV's QR (`/e/<code>?near=<key>`) opens the web
 player only without the app: `PURRTRAIT_APPLINKS` is on since 1.4 went to App Review, so with the
 app it opens there (a 1.2 app can't draw it). The landing page, help and
-llms.txt say Purrtrait starts on the browser TV page or in the Apple TV app, and comes to the
-iPhone and iPad app in 1.4.
+llms.txt say Purrtrait starts on the browser TV page or in the Apple TV app, and players join with
+the app or a browser.
 
 `/get` redirects to whichever link is set (or home), so other sites and the QR code can point at
 `https://play.conleychaos.com/get`.

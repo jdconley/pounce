@@ -145,6 +145,10 @@ describe("the Daily Dish on the help page and llms.txt", () => {
     // In the App Store app since 1.2.
     expect(on).toContain("In the iPhone and iPad app they're on Home.");
     expect(on).not.toContain("coming to the iPhone app");
+    // Nine lives and Pencil, and the clock that counts only play, everywhere since 1.4.
+    expect(on).toContain("You get nine lives: a wrong number turns red and costs one, and so does a hint. Out of lives ends the puzzle. Pencil a number to test an idea; it isn't checked.</li>");
+    expect(on).toContain("<li>One try a day at each puzzle. The clock counts only the time you're playing, so it stops when you leave. A hint in Cat Nap adds 30 seconds.</li>");
+    expect(on).not.toMatch(/in 1\.4|from 1\.4|In a browser you get/);
     expect(on).toContain("play the Daily Dish");
     expect(on).not.toContain("<!--");
     expect(on).not.toMatch(/\b(wordle|block blast|zoodoku|sudoku|nyt)\b/i);
@@ -162,7 +166,7 @@ describe("the Daily Dish on the help page and llms.txt", () => {
 });
 
 describe("Birdwatch on the help page and llms.txt", () => {
-  test("off: not a word of it; on: how to play it, in the browser and coming to the iPhone app", async () => {
+  test("off: not a word of it; on: how to play it, everywhere Pounce plays since 1.4", async () => {
     for (const daily of [false, true]) {
       const off = await supportPage(daily).text();
       expect(off).not.toMatch(/Birdwatch|Tucker|Friesen|<!--/);
@@ -172,32 +176,33 @@ describe("Birdwatch on the help page and llms.txt", () => {
       for (const s of ["Official", "Tucker", "Friesen", "secret partner", "names trump", "The Bird is the top trump.", "House Cats fill empty seats"]) {
         expect(on, s).toContain(s);
       }
-      expect(on).toContain("It's coming to the iPhone and iPad app in 1.4.");
+      expect(on).toContain("<p>Cards, for four to six players in teams.</p>");
       expect(on).toContain("learn Cat Tower, Tuna Tiles and Birdwatch");
-      expect(on).toContain("Pounce has family games: Cat Tower and Tuna Tiles, and Birdwatch in the browser.");
-      expect(on).toContain("It plays Cat Tower and Tuna Tiles at the same tables as the iPhone app, and Birdwatch too.");
+      expect(on).toContain("Pounce has family games: Cat Tower, Tuna Tiles and Birdwatch. Play them in the iPhone and iPad app, the Apple TV app, or any web browser");
+      expect(on).toContain("It plays Cat Tower, Tuna Tiles and Birdwatch at the same tables as the iPhone app.");
+      expect(on).not.toMatch(/coming to the iPhone|in 1\.4/);
       expect(on.includes("<h2>The Daily Dish</h2>")).toBe(daily);
       expect(on).not.toContain("<!--");
-      // Never the commercial game it resembles, and never an App Store claim.
+      // Never the commercial game it resembles.
       expect(on).not.toMatch(/\brook\b/i);
-      expect(on).not.toMatch(/Birdwatch[^.]*(App Store|in the app\b)/);
     }
   });
 
-  test("llms.txt names Birdwatch only with it on, as in the browser and coming to the iPhone app", async () => {
+  test("llms.txt names Birdwatch only with it on, as one of the games everywhere", async () => {
     const off = await llmsTxt("https://play.conleychaos.com", true, true).text();
     expect(off).not.toContain("Birdwatch");
     expect(off).toContain("It has two games");
     const on = await llmsTxt("https://play.conleychaos.com", true, true, true).text();
     expect(on).toContain("It has three games");
     expect(on).toContain("Birdwatch, a trick-taking card game for four to six players in teams");
-    expect(on).toContain("Birdwatch plays in the browser today and is coming to the iPhone and iPad app in 1.4.");
+    expect(on).toContain("They play in the iPhone and iPad app, in the Apple TV app and in any web browser");
+    expect(on).not.toMatch(/coming to the iPhone|in 1\.4/);
     expect(on).not.toMatch(/\brook\b|[\u2013\u2014]/i);
   });
 });
 
 describe("Toy Tumble on the help page and llms.txt", () => {
-  test("off: not a word of it; on: how to play it, in the browser and coming to the iPhone app in 1.4", async () => {
+  test("off: not a word of it; on: how to play it, everywhere Pounce plays since 1.4", async () => {
     for (const daily of [false, true]) {
       for (const birdwatch of [false, true]) {
         const off = await supportPage(daily, birdwatch).text();
@@ -205,33 +210,31 @@ describe("Toy Tumble on the help page and llms.txt", () => {
         const on = await supportPage(daily, birdwatch, true).text();
         expect(on).toContain("<h2>How to play Toy Tumble</h2>");
         expect(on).toContain("Falling toys, for two to six players, all at the same time.");
-        expect(on).toContain("It's coming to the iPhone and iPad app in 1.4.");
+        expect(on).toContain("<p>Falling toys, for two to six players, all at the same time. Each player plays on their own phone or computer, and a TV can show every box.</p>");
+        expect(on).not.toMatch(/coming to the iPhone|in 1\.4/);
         for (const s of ["Drag to move one, tap to turn it, and flick down to drop it.", "Clear rows in time to block them.", "Tap a trick, then a box", "Win three rounds to take the game.", "House Cats at Easy or Quick"]) {
           expect(on, s).toContain(s);
         }
-        const newer = birdwatch ? "Birdwatch and Toy Tumble" : "Toy Tumble";
-        expect(on).toContain(`Pounce has family games: Cat Tower and Tuna Tiles, and ${newer} in the browser.`);
-        expect(on).toContain(`It plays Cat Tower and Tuna Tiles at the same tables as the iPhone app, and ${newer} too.`);
+        const all = birdwatch ? "Cat Tower, Tuna Tiles, Birdwatch and Toy Tumble" : "Cat Tower, Tuna Tiles and Toy Tumble";
+        expect(on).toContain(`Pounce has family games: ${all}.`);
+        expect(on).toContain(`It plays ${all} at the same tables as the iPhone app.`);
         expect(on).toContain(birdwatch ? "learn Cat Tower, Tuna Tiles, Birdwatch and Toy Tumble" : "learn Cat Tower, Tuna Tiles and Toy Tumble");
         expect(on.includes("<h2>How to play Birdwatch</h2>")).toBe(birdwatch);
         expect(on.includes("<h2>The Daily Dish</h2>")).toBe(daily);
         expect(on).not.toContain("<!--");
-        // Never an App Store claim before 1.4, and none of the words of the games it grew from.
-        expect(on).not.toMatch(/Toy Tumble[^.]*(App Store|in the app\b)/);
         expect(on).not.toMatch(/[\u2013\u2014]/);
       }
     }
   });
 
-  test("llms.txt names Toy Tumble only with it on, as in the browser and the web TV page and coming to the iPhone app in 1.4", async () => {
+  test("llms.txt names Toy Tumble only with it on, as one of the games everywhere", async () => {
     const off = await llmsTxt("https://play.conleychaos.com", true, true, true).text();
     expect(off).not.toContain("Toy Tumble");
     const on = await llmsTxt("https://play.conleychaos.com", true, true, true, true).text();
     expect(on).toContain("It has four games");
     expect(on).toContain("Toy Tumble, a real-time game for two to six players where everyone plays at once");
     expect(on).toContain("a TV shows every box");
-    expect(on).toContain("Birdwatch plays in the browser today and is coming to the iPhone and iPad app in 1.4.");
-    expect(on).toContain("Toy Tumble plays in the browser, on the web TV page and in the Apple TV app today, and is coming to the iPhone and iPad app in 1.4.");
+    expect(on).not.toMatch(/coming to the iPhone|in 1\.4/);
     const alone = await llmsTxt("https://play.conleychaos.com", true, false, false, true).text();
     expect(alone).toContain("It has three games");
     expect(alone).not.toContain("Birdwatch");
@@ -240,7 +243,7 @@ describe("Toy Tumble on the help page and llms.txt", () => {
 });
 
 describe("Purrtrait on the help page and llms.txt", () => {
-  test("off: not a word of it; on: how to play it, on the TV page and coming to the iPhone and Apple TV app in 1.4", async () => {
+  test("off: not a word of it; on: how to play it, started on a TV, joined with the app or a browser", async () => {
     for (const daily of [false, true]) {
       for (const [birdwatch, tumble] of [
         [false, false],
@@ -251,8 +254,8 @@ describe("Purrtrait on the help page and llms.txt", () => {
         const on = await supportPage(daily, birdwatch, tumble, true).text();
         expect(on).toContain("<h2>How to play Purrtrait</h2>");
         expect(on).toContain("Draw and guess, for two to ten players in one room. It needs a TV or a big screen everyone can see.");
-        expect(on).toContain('Start it in the Apple TV app, or on the TV page at <a href="/play/tv">play.conleychaos.com/play/tv</a>.');
-        expect(on).toContain("It's coming to the iPhone and iPad app in 1.4.");
+        expect(on).toContain('Start it in the Apple TV app, or on the TV page at <a href="/play/tv">play.conleychaos.com/play/tv</a>. Players join with the app or a phone\'s browser.');
+        expect(on).not.toMatch(/coming to the iPhone|in 1\.4/);
         for (const s of [
           "pick Purrtrait",
           "The code changes every 30 seconds",
@@ -267,19 +270,18 @@ describe("Purrtrait on the help page and llms.txt", () => {
         ]) {
           expect(on, s).toContain(s);
         }
-        const newer = birdwatch ? "Birdwatch, Toy Tumble and Purrtrait" : "Purrtrait";
-        expect(on).toContain(`Pounce has family games: Cat Tower and Tuna Tiles, and ${newer} in the browser.`);
-        expect(on).toContain(`It plays Cat Tower and Tuna Tiles at the same tables as the iPhone app, and ${newer} too.`);
+        const all = birdwatch ? "Cat Tower, Tuna Tiles, Birdwatch, Toy Tumble and Purrtrait" : "Cat Tower, Tuna Tiles and Purrtrait";
+        expect(on).toContain(`Pounce has family games: ${all}.`);
+        expect(on).toContain(`It plays ${all} at the same tables as the iPhone app.`);
         expect(on.includes("<h2>How to play Toy Tumble</h2>")).toBe(tumble);
         expect(on.includes("<h2>The Daily Dish</h2>")).toBe(daily);
         expect(on).not.toContain("<!--");
-        expect(on).not.toMatch(/Purrtrait[^.]*App Store/);
         expect(on).not.toMatch(/[\u2013\u2014]/);
       }
     }
   });
 
-  test("llms.txt names Purrtrait only with it on: one room, a TV, the web TV page now and the apps in 1.4", async () => {
+  test("llms.txt names Purrtrait only with it on: one room, a TV, joined with the app or a browser", async () => {
     const off = await llmsTxt("https://play.conleychaos.com", true, true, true, true).text();
     expect(off).not.toContain("Purrtrait");
     const on = await llmsTxt("https://play.conleychaos.com", true, true, true, true, true).text();
@@ -287,7 +289,8 @@ describe("Purrtrait on the help page and llms.txt", () => {
     expect(on).toContain("Purrtrait, a draw-and-guess game for two to ten players in one room");
     expect(on).toContain("the TV shows the drawing as it is drawn, and everyone else guesses out loud");
     expect(on).toContain("Purrtrait needs a TV or a big screen in the same room: it starts in the Apple TV app or on the web TV page at https://play.conleychaos.com/play/tv");
-    expect(on).toContain("It is coming to the iPhone and iPad app in 1.4.");
+    expect(on).toContain("players join from the code on the TV with the app or a phone's browser.");
+    expect(on).not.toMatch(/coming to the iPhone|in 1\.4/);
     expect(on).toContain("Drawings go only to that TV and are never saved.");
     const alone = await llmsTxt("https://play.conleychaos.com", true, false, false, false, true).text();
     expect(alone).toContain("It has three games");

@@ -4,8 +4,6 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import {
-  BIRDWATCH_DESCRIPTION,
-  BIRDWATCH_ONLY_DESCRIPTION,
   BIRDWATCH_TITLE,
   DAILY_DESCRIPTION,
   DESCRIPTION,
@@ -14,7 +12,6 @@ import {
   installState,
   pageDescription,
   PURRTRAIT_DESCRIPTION,
-  TUMBLE_DESCRIPTION,
   TUMBLE_TITLE,
 } from "./home";
 import { APPLE_CREDIT } from "./layout";
@@ -355,7 +352,7 @@ describe("homePage", () => {
     }
   });
 
-  test("Birdwatch shows only with it on: a third game, in the browser now and coming to the iPhone app", async () => {
+  test("Birdwatch shows only with it on: a third game, in the app and the browser since 1.4", async () => {
     for (const install of [{}, { testflightUrl: TESTFLIGHT }, { appStoreUrl: APP_STORE }]) {
       for (const daily of [false, true]) {
         const off = await homePage(install, ORIGIN, true, daily).text();
@@ -368,29 +365,27 @@ describe("homePage", () => {
         expect(on).toContain(`Three games for the whole family${daily ? ", and four new puzzles every day" : ""}. Gather round the TV`);
         expect(on).toContain('<h3>Birdwatch</h3><p class="meta">Cards, in teams. 4 to 6 players.</p>');
         for (const s of ["The Bird is the top trump.", "secret partner", "Official, Tucker or Friesen"]) expect(on, s).toContain(s);
-        // Where it plays: the browser now; the iPhone app later. Never the App Store.
-        expect(on).toContain('<p class="where"><a href="/play/">Play it in your browser</a>. Coming to the iPhone and iPad app in 1.4.</p>');
+        // Like Cat Tower and Tuna Tiles, it plays everywhere Pounce does: no line of its own about where.
+        expect(on).not.toMatch(/<h3>Birdwatch<\/h3>.*?<p class="where">.*?<\/article>/);
+        expect(on).not.toMatch(/[Cc]oming to the iPhone|in 1\.4/);
         expect(on).toMatch(/<img src="\/static\/birdwatch-200\.[0-9a-f]{10}\.jpg" srcset=/);
         expect(on).not.toMatch(/\brook\b/i);
-        // The page's description names it apart from the app; the App Store app's entry never does.
-        const description = daily ? BIRDWATCH_DESCRIPTION : BIRDWATCH_ONLY_DESCRIPTION;
+        // The page and the App Store app's entry say the same: every game, everywhere.
+        const description = pageDescription(daily, true);
         expect(description.length).toBeLessThanOrEqual(160);
-        expect(description).toMatch(/^Family game night, every night\. /);
-        expect(description).toMatch(/Birdwatch[^.]* in your browser\./);
+        expect(description).toMatch(/^Family game night, every night\. Cat Tower, Tuna Tiles and Birdwatch on iPhone, iPad, Apple TV and the web/);
         expect(on).toContain(`<meta name="description" content="${description}">`);
         expect(on).toContain(`<meta property="og:description" content="${description}">`);
         expect(on).toContain(`<meta property="og:title" content="${BIRDWATCH_TITLE}">`);
-        expect(ld(on).description).toBe(daily ? DAILY_DESCRIPTION : DESCRIPTION);
-        expect(JSON.stringify(ld(on))).not.toContain("Birdwatch");
-        expect(web(on).description).toContain("Cat Tower, Tuna Tiles and Birdwatch in a web browser");
-        expect(web(on).description).toContain("Cat Tower and Tuna Tiles tables are shared with the iPhone app");
+        expect(ld(on).description).toBe(description);
+        expect(web(on).description).toContain("Cat Tower, Tuna Tiles and Birdwatch in a web browser, at the same tables as the iPhone app");
         expect(on).not.toMatch(/[\u2013\u2014]/);
         expect(main(on)).not.toMatch(/\p{Extended_Pictographic}/u);
       }
     }
   });
 
-  test("Toy Tumble shows only with it on: the real-time game, in the browser now and coming to the iPhone app in 1.4", async () => {
+  test("Toy Tumble shows only with it on: the real-time game, in the app, on Apple TV and in the browser", async () => {
     for (const install of [{}, { testflightUrl: TESTFLIGHT }, { appStoreUrl: APP_STORE }]) {
       for (const daily of [false, true]) {
         for (const birdwatch of [false, true]) {
@@ -405,26 +400,25 @@ describe("homePage", () => {
           for (const s of ["Everyone plays at once on their own phone, and the TV shows every box.", "hairballs", "pocket tricks", "Win three rounds to take the game."]) {
             expect(on, s).toContain(s);
           }
-          // Where it plays: the browser and Apple TV now; the iPhone and iPad app in 1.4.
-          expect(on).toContain('<p class="where"><a href="/play/">Play it in your browser</a>. Also on <a href="https://apps.apple.com/us/app/pounce-family-games/id6829560061">Apple TV</a>. Coming to the iPhone and iPad app in 1.4.</p>');
+          // Like Cat Tower and Tuna Tiles, it plays everywhere Pounce does: no line of its own about where.
+          expect(on).not.toMatch(/<h3>Toy Tumble<\/h3>.*?<p class="where">.*?<\/article>/);
+          expect(on).not.toMatch(/[Cc]oming to the iPhone|in 1\.4/);
           expect(on).toMatch(/<img src="\/static\/toy-tumble-200\.[0-9a-f]{10}\.jpg" srcset=/);
           // Four games sit two by two; an odd last one spans the row.
           expect(on.match(/class="panel game wide"/g) ?? []).toHaveLength(birdwatch ? 0 : 1);
-          // The title, the description and the social cards name it apart from the app; the App Store app's entry never does.
+          // The title, the description and the social cards name it, and so does the App Store app's entry.
           const title = birdwatch ? TUMBLE_TITLE : "Pounce: Family Games | Cat Tower, Tuna Tiles and Toy Tumble";
           expect(on).toContain(`<title>${title}</title>`);
           expect(on).toContain(`<meta property="og:title" content="${title}">`);
           const description = pageDescription(daily, birdwatch, true);
-          if (birdwatch && daily) expect(description).toBe(TUMBLE_DESCRIPTION);
           expect(description.length).toBeLessThanOrEqual(160);
           expect(description).toMatch(/^Family game night, every night\. /);
-          expect(description).toMatch(/Toy Tumble[^.]* in your browser\./);
+          expect(description).toMatch(/Toy Tumble on iPhone, iPad, Apple TV and the web/);
           expect(on).toContain(`<meta name="description" content="${description}">`);
           expect(on).toContain(`<meta property="og:description" content="${description}">`);
-          expect(ld(on).description).toBe(daily ? DAILY_DESCRIPTION : DESCRIPTION);
-          expect(JSON.stringify(ld(on))).not.toMatch(/Toy Tumble|Birdwatch/);
+          expect(ld(on).description).toBe(description);
           expect(web(on).description).toContain(birdwatch ? "Cat Tower, Tuna Tiles, Birdwatch and Toy Tumble in a web browser" : "Cat Tower, Tuna Tiles and Toy Tumble in a web browser");
-          expect(web(on).description).toContain("Cat Tower and Tuna Tiles tables are shared with the iPhone app");
+          expect(web(on).description).toContain("at the same tables as the iPhone app");
           expect(on).not.toMatch(/[\u2013\u2014]/);
           expect(main(on)).not.toMatch(/\p{Extended_Pictographic}/u);
         }
@@ -432,7 +426,7 @@ describe("homePage", () => {
     }
   });
 
-  test("Purrtrait shows only with it on: draw on a phone, the TV shows it, on the TV page now and coming to the apps in 1.4", async () => {
+  test("Purrtrait shows only with it on: draw on a phone, the TV shows it, started on a TV, joined with the app or a browser", async () => {
     for (const install of [{}, { testflightUrl: TESTFLIGHT }, { appStoreUrl: APP_STORE }]) {
       for (const daily of [false, true]) {
         for (const [birdwatch, tumble] of [
@@ -453,14 +447,15 @@ describe("homePage", () => {
           for (const s of ["One player draws a word on their phone, and the TV shows it as it's drawn.", "Everyone else calls out guesses.", "Needs a TV or a big screen in the room."]) {
             expect(on, s).toContain(s);
           }
-          // Where it plays: the browser TV page and Apple TV now; the iPhone and iPad app in 1.4.
-          expect(on).toContain('<p class="where"><a href="/play/tv">Start it on the TV page</a> in your browser, or on <a href="https://apps.apple.com/us/app/pounce-family-games/id6829560061">Apple TV</a>. Coming to the iPhone and iPad app in 1.4.</p>');
+          // Where it starts: the browser TV page or Apple TV. Phones join with the app or a browser.
+          expect(on).toContain('<p class="where"><a href="/play/tv">Start it on the TV page</a> in your browser, or on <a href="https://apps.apple.com/us/app/pounce-family-games/id6829560061">Apple TV</a>. Everyone joins with the app or a browser.</p>');
+          expect(on).not.toMatch(/[Cc]oming to the iPhone|in 1\.4/);
           // Its picture is the TV mid-drawing.
           expect(on).toMatch(/<img src="\/static\/purrtrait-tv-320\.[0-9a-f]{10}\.jpg" srcset=/);
           // An odd number of games: the last card, Purrtrait, spans the row.
           expect(on.match(/class="panel game[^"]* wide"/g) ?? []).toHaveLength(count % 2);
           if (count % 2) expect(on).toContain('class="panel game tvgame wide"');
-          // The title, the description and the social cards name it apart from the app; the App Store app's entry never does.
+          // The title, the description and the social cards name it, and so does the App Store app's entry.
           const title = `Pounce: Family Games | ${birdwatch && tumble ? "Cat Tower, Tuna Tiles, Birdwatch, Toy Tumble and Purrtrait" : birdwatch ? "Cat Tower, Tuna Tiles, Birdwatch and Purrtrait" : "Cat Tower, Tuna Tiles and Purrtrait"}`;
           expect(on).toContain(`<title>${title}</title>`);
           expect(on).toContain(`<meta property="og:title" content="${title}">`);
@@ -468,11 +463,10 @@ describe("homePage", () => {
           if (birdwatch && tumble && daily) expect(description).toBe(PURRTRAIT_DESCRIPTION);
           expect(description.length).toBeLessThanOrEqual(160);
           expect(description).toMatch(/^Family game night, every night\. /);
-          expect(description).toMatch(/Purrtrait on web and Apple TV\./);
+          expect(description).toMatch(/Purrtrait on iPhone, iPad, Apple TV and the web/);
           expect(on).toContain(`<meta name="description" content="${description}">`);
           expect(on).toContain(`<meta property="og:description" content="${description}">`);
-          expect(ld(on).description).toBe(daily ? DAILY_DESCRIPTION : DESCRIPTION);
-          expect(JSON.stringify(ld(on))).not.toMatch(/Purrtrait|Toy Tumble|Birdwatch/);
+          expect(ld(on).description).toBe(description);
           expect(web(on).description).toContain("Purrtrait in a web browser");
           expect(web(on).description).toContain("with a TV screen at /play/tv where Purrtrait starts");
           expect(on).not.toMatch(/[–—]/);
