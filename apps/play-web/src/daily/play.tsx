@@ -226,7 +226,16 @@ export function PuzzleHost(props: { game: DailyGameId; say: (words: string) => v
   const Screen = mod?.Screen;
 
   return (
-    <main class="screen dd-play" style={{ "--c": look.color, "--d": look.deep, "--dd-end-wait": `${endWait}ms` }}>
+    <main
+      class="screen dd-play"
+      style={{
+        "--c": look.color,
+        "--d": look.deep,
+        "--dd-end-wait": `${endWait}ms`,
+        // The title's length, in characters: a compact header shrinks it to fit one line.
+        "--dd-title-len": `${look.title.length + 1 + String(run ? puzzleNumber(run.start.number) || "" : "").length}`,
+      }}
+    >
       <header class="dd-play-head">
         <div class="dd-play-bar">
           <IconButton icon="icon-back" label="Dish" onClick={() => navigate({ kind: "dish" })} />

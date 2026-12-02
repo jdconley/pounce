@@ -47,6 +47,14 @@ async function stillScreen(page: Page) {
   expect(await screen.evaluate((el) => [el.scrollTop, Math.max(0, el.scrollHeight - el.clientHeight)]), "the screen scrolls").toEqual([0, 0]);
 }
 
+/** A short window's header: the title and its number on one line, whole. */
+async function oneLineTitle(page: Page) {
+  const h1 = page.locator(".dd-play-title h1");
+  const [lines, clipped] = await h1.evaluate((el) => [el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight), el.scrollWidth - el.clientWidth]);
+  expect(lines, "the title wraps").toBeLessThan(1.5);
+  expect(clipped, "the title is cut off").toBeLessThanOrEqual(0);
+}
+
 /**
  * Which puzzle: today's, and one numbered 100 (the title a day's number makes wider wraps at a small
  * width and large text), so the layout is checked whatever the day.
@@ -73,6 +81,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       if (number) await expect(page.locator(".dd-play-title")).toContainText(String(number));
       const open = (await readBoard(page)).filter((c) => c.d === 0).map((c) => c.i);
       await stillScreen(page);
+      if (viewport.height <= 760) await oneLineTitle(page);
       const before = await places(page);
 
       // Pencil, the first time: its line, and nothing covered or moved.
