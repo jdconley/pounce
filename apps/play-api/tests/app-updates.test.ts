@@ -685,3 +685,54 @@ describe("the update push, for a device whose app can't draw the table", { timeo
     expect(asked).toHaveLength(1);
   });
 });
+
+/**
+ * Apple's lookup can fail from Cloudflare (production never heard it before APP_LATEST: see
+ * `GET /v1/app?why=1`). The pages then go by APP_LATEST and the configured App Store link, and
+ * the minimum still waits for Apple itself.
+ */
+describe("when Apple's lookup fails, APP_LATEST and APP_STORE_URL carry the pages", { timeout: 60_000 }, () => {
+  const IPHONE = { "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" };
+  const refused = () => new MiniflareResponse("Forbidden", { status: 403 });
+  const hangs = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    return new MiniflareResponse("{}", { status: 200 });
+  };
+
+  test.each([
+    ["Apple refuses", refused, "http_error"],
+    ["Apple never answers", hangs, "timeout"],
+    // (The test Worker answers 599 for a host it doesn't fake; a rejected fetch is status.test.ts's.)
+    ["Apple's address answers nothing useful", undefined, "http_error"],
+  ] as const)("%s: the latest is APP_LATEST, the listing is there, and nobody is turned away", async (_, lookup, result) => {
+    const mf = await start({ ...(lookup ? { lookup } : {}), appLatest: "1.4", appStoreUrl: STORE, appMinimum: "1.3", daily: true });
+    const status = async () => JSON.parse((await ask(mf, "GET", "/v1/app?why=1", {})).body) as { latest?: string; minimum?: string; storeUrl?: string; lookup: { last?: { result: string; status?: number } } | null };
+    const settled = await eventually(status, (b) => b.lookup?.last !== undefined);
+    expect(settled).toMatchObject({ latest: "1.4", storeUrl: STORE, lookup: { last: { result } } });
+    expect(settled.minimum).toBeUndefined();
+    if (lookup === refused) expect(settled.lookup?.last?.status).toBe(403);
+    // The Dish's share page, on an iPhone: the App Store, with no beta and no "coming".
+    const page = await ask(mf, "GET", "/daily", IPHONE);
+    expect(page.status).toBe(200);
+    expect(page.body).toContain(STORE);
+    expect(page.body).not.toMatch(/testflight|in beta|coming to the iPhone/i);
+    expect(page.body).toContain('<meta name="apple-itunes-app"');
+  });
+
+  test("Apple answers: the pages go by Apple, and the minimum is enforced once Apple has it", async () => {
+    const mf = await start({ lookup: apple("1.4").lookup, appLatest: "1.4", appStoreUrl: STORE, appMinimum: "1.3", daily: true });
+    const settled = await eventually(async () => JSON.parse((await ask(mf, "GET", "/v1/app?why=1", {})).body) as { latest?: string; minimum?: string; lookup: { last?: { result: string } } | null }, (b) => b.lookup?.last !== undefined);
+    expect(settled).toMatchObject({ latest: "1.4", minimum: "1.3", lookup: { last: { result: "found" } } });
+    const page = await ask(mf, "GET", "/daily", IPHONE);
+    expect(page.body).toContain(STORE);
+    expect(page.body).not.toMatch(/testflight|in beta/i);
+  });
+
+  test("before release (no APP_STORE_URL, no APP_LATEST, Apple not listing it): the beta, as before", async () => {
+    const mf = await start({ lookup: apple(null).lookup, appStoreUrl: "", daily: true });
+    await eventually(async () => JSON.parse((await ask(mf, "GET", "/v1/app?why=1", {})).body) as { lookup: { last?: unknown } | null }, (b) => b.lookup?.last !== undefined);
+    const page = await ask(mf, "GET", "/daily", IPHONE);
+    expect(page.body).toMatch(/testflight/i);
+    expect(page.body).not.toContain("apps.apple.com");
+  });
+});

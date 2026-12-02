@@ -166,6 +166,14 @@ export async function storeVersion(
  */
 export type Known = { store: string | null; latest: string | null };
 
+/**
+ * The version the App Store gives out, as far as the pages can tell: what Apple's lookup said,
+ * else `APP_LATEST`. Pages and invites promise only what it can do. Unlike `store`, it never lets
+ * `APP_MINIMUM` turn anyone away: Apple's lookup can fail from Cloudflare (`GET /v1/app?why=1`
+ * says how), and the pages must still send people to the App Store.
+ */
+export const offered = (k: Known): string | null => k.store ?? k.latest;
+
 export function known(env: Pick<LatestEnv, "APP_LATEST">, store: string | null): Known {
   const fixed = (env.APP_LATEST ?? "").trim();
   return { store, latest: fixed === "" ? store : cleanVersion(fixed) };
@@ -231,9 +239,12 @@ export function enforcedMinimum(env: Pick<StatusEnv, "APP_MINIMUM" | "APP_MINIMU
 /** `GET /v1/app`: every key is left out when it isn't known. */
 export type AppStatus = { latest?: string; minimum?: string; storeUrl?: string; testflightUrl?: string };
 
-/** Where the store listing is, said only while there is something on it to get. */
+/**
+ * Where the store listing is, said only while there is something on it to get: once a version is
+ * known, or whenever `APP_STORE_URL` is set (it is set only once the app is released).
+ */
 function links(env: StatusEnv, listed: boolean): Pick<AppStatus, "storeUrl" | "testflightUrl"> {
-  const store = listed ? (https(env.APP_STORE_URL) ?? `https://apps.apple.com/app/id${storeId(env)}`) : null;
+  const store = listed || https(env.APP_STORE_URL) !== null ? (https(env.APP_STORE_URL) ?? `https://apps.apple.com/app/id${storeId(env)}`) : null;
   const beta = https(env.TESTFLIGHT_URL);
   return { ...(store ? { storeUrl: store } : {}), ...(beta ? { testflightUrl: beta } : {}) };
 }

@@ -1,5 +1,5 @@
 import { lookupState, servedAt, storeKnown } from "./app/live";
-import { appStatus, refusalFor, refused, RETIRED_SNAPSHOT, UPDATE_HEADER, UPDATE_REQUIRED, type UpdateRequired } from "./app/status";
+import { appStatus, offered, refusalFor, refused, RETIRED_SNAPSHOT, UPDATE_HEADER, UPDATE_REQUIRED, type UpdateRequired } from "./app/status";
 import { APP_HEADER, parseApp } from "./app/version";
 import { issueDeviceToken, verifyDeviceToken } from "./auth";
 import { APPLE_ROOTS } from "./consent/appstore";
@@ -838,7 +838,7 @@ async function handle(request: Request, env: Env, ctx?: ExecutionContext): Promi
   }
   // Where a Daily Dish share link lands: only while DAILY is on, else a 404 as before.
   if (method === "GET" && pathname === "/daily" && dailyOn(env)) {
-    const store = (await storeKnown(env, later)).store;
+    const store = offered(await storeKnown(env, later));
     return dailyPage({ ...install(env), storeVersion: store, viewer: viewerOf(request.headers.get("user-agent")) }, new URL(request.url).origin);
   }
   const share = method === "GET" ? SHARE_PATH.exec(pathname) : null;
@@ -847,7 +847,7 @@ async function handle(request: Request, env: Env, ctx?: ExecutionContext): Promi
     const code = share[1] as string;
     // Who invited, to what: only for a well-formed code, and guarded like a guess at it.
     const peek = ROOM_CODE.test(code) ? await peekInvite(env, code, clientIp(request), Date.now()) : "hidden";
-    const store = (await storeKnown(env, later)).store;
+    const store = offered(await storeKnown(env, later));
     const viewer = viewerOf(request.headers.get("user-agent"));
     return sharePage(code, { ...install(env), storeVersion: store, viewer }, new URL(request.url).origin, peek, gamesOn(env).length > 1);
   }
@@ -859,7 +859,7 @@ async function handle(request: Request, env: Env, ctx?: ExecutionContext): Promi
       const token = p[1] as string;
       later(pageView(env, "p", request.headers.get("user-agent"), Date.now()).catch(() => undefined));
       const found = await linkPounce(env, token, Date.now()).catch(() => null);
-      const store = (await storeKnown(env, later)).store;
+      const store = offered(await storeKnown(env, later));
       const viewer = viewerOf(request.headers.get("user-agent"));
       return pouncePage(found?.from ?? null, token, { ...install(env), storeVersion: store, viewer }, new URL(request.url).origin);
     }

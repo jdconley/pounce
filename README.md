@@ -129,7 +129,10 @@ How the site offers the app follows two settings, with no code change:
 | neither | | The page says "Coming soon to the App Store" and offers only "Play in your browser". |
 
 The invite pages (`/j/<code>`, `/p/<token>`) promise only what the App Store's current version can
-do, using the version Apple's public lookup reports (cached, never waited on). Paste invite and Tuna
+do, using the version Apple's public lookup reports (cached, never waited on), or `APP_LATEST`
+in `apps/play-api/wrangler.jsonc` when Apple can't be heard: the lookup can fail from Cloudflare,
+and `GET /v1/app?why=1` shows how the last ask went. Every release bumps `APP_LATEST` in the PR
+that updates the sites. Paste invite and Tuna
 Tiles arrived in 1.1. So while the App Store still has 1.0, a Tuna Tiles invite's button goes to the
 TestFlight beta, and other invites say "tap Join" (or "tap this link again") instead of "tap
 Paste". Once the App Store has 1.1, every invite goes to the App Store with Paste, by itself

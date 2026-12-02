@@ -80,8 +80,8 @@ export function appSiteAssociation(pounces = false, tv = false, easel = false): 
 
 /**
  * Where the pages send people without the app: the App Store listing, or before launch TestFlight.
- * `storeVersion` is the version the App Store gives out right now (Apple's lookup, null when not
- * known yet): a page only promises what that version can do.
+ * `storeVersion` is the version the App Store gives out right now (Apple's lookup, else
+ * `APP_LATEST`; null when neither is known): a page only promises what that version can do.
  */
 export type Install = {
   appStoreUrl?: string | undefined;
