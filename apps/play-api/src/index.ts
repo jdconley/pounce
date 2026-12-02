@@ -1,4 +1,4 @@
-import { servedAt, storeKnown } from "./app/live";
+import { lookupState, servedAt, storeKnown } from "./app/live";
 import { appStatus, refusalFor, refused, RETIRED_SNAPSHOT, UPDATE_HEADER, UPDATE_REQUIRED, type UpdateRequired } from "./app/status";
 import { APP_HEADER, parseApp } from "./app/version";
 import { issueDeviceToken, verifyDeviceToken } from "./auth";
@@ -206,8 +206,15 @@ type Later = (work: Promise<unknown>) => void;
  * update. Public, and answered from what is known: it never waits on Apple, and however often it
  * is asked, Apple is asked at most once per freshness window (`storeVersion`).
  */
-async function getApp(env: Env, later: Later): Promise<Response> {
-  return json(200, appStatus(env, await storeKnown(env, later)));
+async function getApp(env: Env, later: Later, why = false): Promise<Response> {
+  const status = appStatus(env, await storeKnown(env, later));
+  if (!why) return json(200, status);
+  // `?why=1`: how the last ask of Apple's lookup went, read from what this isolate keeps. Never cached.
+  const { record, shared } = await lookupState(env);
+  const lookup = record === null ? null : { ...record, tried: new Date(record.tried).toISOString() };
+  const response = json(200, { ...status, lookup, shared });
+  response.headers.set("cache-control", "no-store");
+  return response;
 }
 
 /**
@@ -867,7 +874,7 @@ async function handle(request: Request, env: Env, ctx?: ExecutionContext): Promi
     const found = await ownerReports(env, request);
     return found === null ? notFound() : found === "bad" ? badRequest() : json(200, found);
   }
-  if (method === "GET" && pathname === "/v1/app") return getApp(env, later);
+  if (method === "GET" && pathname === "/v1/app") return getApp(env, later, new URL(request.url).searchParams.get("why") === "1");
   // The key a browser subscribes with; a 404 while web push is off, so the web player never asks.
   if (method === "GET" && pathname === "/v1/push/web") return webPushOn(env) && env.VAPID_PUBLIC_KEY ? json(200, { publicKey: env.VAPID_PUBLIC_KEY }) : notFound();
   const secret = env.TOKEN_SECRET;
