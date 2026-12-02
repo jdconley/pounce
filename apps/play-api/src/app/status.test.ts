@@ -553,3 +553,38 @@ describe("what a refusal looks like", () => {
     expect(JSON.parse(RETIRED_SNAPSHOT)).toEqual({ t: "snapshot", protocol: 0 });
   });
 });
+
+describe("each lookup writes down how it ended (GET /v1/app?why=1)", () => {
+  const timeout = Object.assign(new Error("timed out"), { name: "TimeoutError" });
+  test.each([
+    ["Apple names a version", listing("1.4"), { result: "found", status: 200, count: 1 }, "1.4"],
+    ["Apple has no listing", { resultCount: 0, results: [] }, { result: "not_listed", status: 200, count: 0 }, null],
+    ["Apple refuses", 403, { result: "http_error", status: 403 }, null],
+    ["Apple is busy", 429, { result: "http_error", status: 429 }, null],
+    ["the request times out", timeout, { result: "timeout" }, null],
+    ["the network fails", new TypeError("fetch failed"), { result: "network" }, null],
+    ["Apple sends something that isn't JSON", "<html>", { result: "bad_json", status: 200 }, null],
+  ])("%s", async (_, answer, outcome, version) => {
+    const { fetcher } = apple(answer);
+    const kept = memory();
+    const c = clock();
+    // (Its own listing per case: lookups in flight are shared by store id.)
+    const env = { APP_STORE_URL: `https://apps.apple.com/app/id${String(2_000_000_000 + Math.floor(Math.random() * 1e8))}` };
+    await refreshLookup(env, kept, fetcher, c.now);
+    const id = storeId(env);
+    const record = JSON.parse(kept.kept.get(`app-latest:${id}`)?.value ?? "null") as LookupRecord;
+    expect(record.ok).toBe(version !== null);
+    expect(record.version).toBe(version);
+    expect(record.last).toEqual({ ...outcome, ms: 0 });
+  });
+
+  test("a failure keeps the version Apple named before, and says why it failed", async () => {
+    const { fetcher } = apple(listing("1.2"), 403);
+    const kept = memory();
+    const c = clock();
+    await refreshLookup({}, kept, fetcher, c.now);
+    c.pass(FOUND_TTL_S * 1000);
+    await refreshLookup({}, kept, fetcher, c.now);
+    expect(recordIn(kept)).toMatchObject({ version: "1.2", ok: false, last: { result: "http_error", status: 403 } });
+  });
+});

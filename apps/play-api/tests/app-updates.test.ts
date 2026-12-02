@@ -256,6 +256,19 @@ describe("GET /v1/app says what is current", { timeout: 30_000 }, () => {
     expect(asked).toHaveLength(1);
   });
 
+  test("?why=1 says how the last ask of Apple went, and nothing about the asker", async () => {
+    const { lookup } = apple("1.4");
+    const mf = await start({ lookup });
+    await eventually(() => status(mf), (b) => b.latest === "1.4");
+    const answer = await ask(mf, "GET", "/v1/app?why=1", { "cf-connecting-ip": "203.0.113.7", cookie: "a=b" });
+    expect(answer.headers["cache-control"]).toBe("no-store");
+    const body = JSON.parse(answer.body) as { latest?: string; lookup: { version: string; ok: boolean; tried: string; last: { result: string; status: number; count: number; ms: number } } };
+    expect(body.latest).toBe("1.4");
+    expect(body.lookup).toMatchObject({ version: "1.4", ok: true, last: { result: "found", status: 200, count: 1 } });
+    expect(new Date(body.lookup.tried).toISOString()).toBe(body.lookup.tried);
+    expect(answer.body).not.toMatch(/203\.0\.113\.7|a=b/);
+  });
+
   test("when Apple can't be asked: the same nothing", async () => {
     const mf = await start({ appMinimum: "1.1" });
     expect(await status(mf)).toEqual({ testflightUrl: BETA });

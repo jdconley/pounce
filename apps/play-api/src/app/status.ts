@@ -50,7 +50,27 @@ export function storeId(env: Pick<LatestEnv, "APP_STORE_URL">): string {
  * that fails says nothing). `tried`: when Apple was last asked, and `ok` whether it named a
  * version then, which decides when to ask again.
  */
-export type LookupRecord = { version: string | null; tried: number; ok: boolean };
+export type LookupRecord = { version: string | null; tried: number; ok: boolean; last?: LookupOutcome };
+
+/**
+ * How the last ask of Apple ended, for `GET /v1/app?why=1`: the HTTP status, or why there was none,
+ * how many listings came back, and how long it took. Nothing about who asked us.
+ */
+export type LookupOutcome = { result: LookupResult; status?: number; count?: number; ms: number };
+export type LookupResult = "found" | "not_listed" | "http_error" | "timeout" | "network" | "too_big" | "bad_json";
+const RESULTS: readonly LookupResult[] = ["found", "not_listed", "http_error", "timeout", "network", "too_big", "bad_json"];
+
+function parseOutcome(value: unknown): LookupOutcome | undefined {
+  if (typeof value !== "object" || value === null) return undefined;
+  const v = value as Partial<LookupOutcome>;
+  if (!RESULTS.includes(v.result as LookupResult) || typeof v.ms !== "number") return undefined;
+  return {
+    result: v.result as LookupResult,
+    ...(typeof v.status === "number" ? { status: v.status } : {}),
+    ...(typeof v.count === "number" ? { count: v.count } : {}),
+    ms: v.ms,
+  };
+}
 
 const recordKey = (id: string) => `app-latest:${id}`;
 
@@ -58,13 +78,14 @@ function parseRecord(text: string | null): LookupRecord | null {
   try {
     const value = JSON.parse(text ?? "null") as Partial<LookupRecord> | null;
     if (typeof value !== "object" || value === null || typeof value.tried !== "number") return null;
-    return { version: cleanVersion(value.version), tried: value.tried, ok: value.ok === true };
+    const last = parseOutcome(value.last);
+    return { version: cleanVersion(value.version), tried: value.tried, ok: value.ok === true, ...(last ? { last } : {}) };
   } catch {
     return null;
   }
 }
 
-async function readRecord(memory: Remembered, id: string): Promise<LookupRecord | null> {
+export async function readRecord(memory: Remembered, id: string): Promise<LookupRecord | null> {
   try {
     return parseRecord(await memory.get(recordKey(id)));
   } catch {
@@ -105,9 +126,10 @@ export function refreshLookup(env: LatestEnv, memory: Remembered, fetcher: typeo
     // Another isolate asked in the meantime.
     if (!lookupDue(before, now())) return;
     const kept = before?.version ?? null;
-    await writeRecord(memory, id, { version: kept, tried: now(), ok: false });
-    const found = await askApple(id, fetcher);
-    await writeRecord(memory, id, { version: found ?? kept, tried: now(), ok: found !== null });
+    const started = now();
+    await writeRecord(memory, id, { version: kept, tried: started, ok: false, ...(before?.last ? { last: before.last } : {}) });
+    const { version: found, outcome } = await askApple(id, fetcher, now);
+    await writeRecord(memory, id, { version: found ?? kept, tried: now(), ok: found !== null, last: outcome });
   })().finally(() => inFlight.delete(id));
   inFlight.set(id, run);
   return run;
@@ -149,7 +171,12 @@ export function known(env: Pick<LatestEnv, "APP_LATEST">, store: string | null):
   return { store, latest: fixed === "" ? store : cleanVersion(fixed) };
 }
 
-async function askApple(id: string, fetcher: typeof fetch): Promise<string | null> {
+async function askApple(id: string, fetcher: typeof fetch, now: () => number): Promise<{ version: string | null; outcome: LookupOutcome }> {
+  const start = now();
+  const done = (result: LookupResult, version: string | null = null, extra: { status?: number; count?: number } = {}) => ({
+    version,
+    outcome: { result, ...extra, ms: Math.max(0, now() - start) },
+  });
   try {
     // Nothing of the asking app's request goes along: no header, no address, no id of theirs.
     // Bounded twice over: the request is aborted at the timeout, and given up on just after
@@ -158,12 +185,21 @@ async function askApple(id: string, fetcher: typeof fetch): Promise<string | nul
     const gaveUp = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), LOOKUP_TIMEOUT_MS + 500)));
     const asked = fetcher(lookupUrl(id), { headers: { accept: "application/json" }, signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS) });
     const res = await Promise.race([asked, gaveUp]).finally(() => clearTimeout(timer));
-    if (res === null || !res.ok) return null;
+    if (res === null) return done("timeout");
+    if (!res.ok) return done("http_error", null, { status: res.status });
     const text = await res.text();
-    if (text.length > MAX_LOOKUP_BYTES) return null;
-    return readLookup(JSON.parse(text));
-  } catch {
-    return null;
+    if (text.length > MAX_LOOKUP_BYTES) return done("too_big", null, { status: res.status });
+    let body: unknown;
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return done("bad_json", null, { status: res.status });
+    }
+    const count = (body as { resultCount?: unknown } | null)?.resultCount;
+    const version = readLookup(body);
+    return done(version === null ? "not_listed" : "found", version, { status: res.status, ...(typeof count === "number" ? { count } : {}) });
+  } catch (error) {
+    return done(error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError") ? "timeout" : "network");
   }
 }
 
