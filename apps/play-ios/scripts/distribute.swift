@@ -248,14 +248,15 @@ final class AppStoreConnect {
   }
 
   // A JWT good for 15 minutes (Apple allows 20), renewed a minute before it lapses.
-  private func bearer() throws -> String {
+  // Backdate `iat` by 30s so minor runner/edge clock skew never causes a 401.
+  private func bearer(forceRefresh: Bool = false) throws -> String {
     let now = Date()
-    if now < tokenExpiry.addingTimeInterval(-60) { return token }
+    if !forceRefresh, now < tokenExpiry.addingTimeInterval(-60) { return token }
     let expiry = now.addingTimeInterval(15 * 60)
     let header: JSON = ["alg": "ES256", "kid": credentials.keyID, "typ": "JWT"]
     let claims: JSON = [
       "iss": credentials.issuerID, "aud": "appstoreconnect-v1",
-      "iat": Int(now.timeIntervalSince1970), "exp": Int(expiry.timeIntervalSince1970),
+      "iat": Int(now.timeIntervalSince1970) - 30, "exp": Int(expiry.timeIntervalSince1970),
     ]
     let input = try base64URL(JSONSerialization.data(withJSONObject: header)) + "."
       + base64URL(JSONSerialization.data(withJSONObject: claims))
@@ -268,21 +269,28 @@ final class AppStoreConnect {
   func send(_ method: String, _ path: String, query: [String: String] = [:], body: JSON? = nil) async throws -> JSON {
     var components = URLComponents(string: "https://api.appstoreconnect.apple.com" + path)!
     if !query.isEmpty { components.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
-    var request = URLRequest(url: components.url!)
-    request.httpMethod = method
-    request.setValue("Bearer \(try bearer())", forHTTPHeaderField: "Authorization")
-    if let body {
-      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-      request.httpBody = try JSONSerialization.data(withJSONObject: body)
+    for attempt in 1...2 {
+      var request = URLRequest(url: components.url!)
+      request.httpMethod = method
+      request.setValue("Bearer \(try bearer(forceRefresh: attempt > 1))", forHTTPHeaderField: "Authorization")
+      if let body {
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+      }
+      let (data, response) = try await URLSession.shared.data(for: request)
+      let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+      let json = (try? JSONSerialization.jsonObject(with: data)) as? JSON ?? [:]
+      if status == 401 && attempt == 1 {
+        try? await Task.sleep(for: .seconds(2))
+        continue
+      }
+      guard (200..<300).contains(status) else {
+        let details = (json["errors"] as? [JSON] ?? []).map { "\($0["title"] ?? ""): \($0["detail"] ?? "")" }
+        throw APIError(description: "\(method) \(path) returned \(status). \(details.joined(separator: " "))")
+      }
+      return json
     }
-    let (data, response) = try await URLSession.shared.data(for: request)
-    let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-    let json = (try? JSONSerialization.jsonObject(with: data)) as? JSON ?? [:]
-    guard (200..<300).contains(status) else {
-      let details = (json["errors"] as? [JSON] ?? []).map { "\($0["title"] ?? ""): \($0["detail"] ?? "")" }
-      throw APIError(description: "\(method) \(path) returned \(status). \(details.joined(separator: " "))")
-    }
-    return json
+    fatalError("unreachable")
   }
 
   func get(_ path: String, _ query: [String: String] = [:]) async throws -> JSON {
