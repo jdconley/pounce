@@ -16,7 +16,7 @@ Draft for JD Conley (Conley Chaos LLC) to review, 10 November 2026; updated 13 N
 
 ### Question 2: data types
 
-Tick exactly these 9 boxes and nothing else.
+Tick exactly these 10 boxes and nothing else.
 
 | Category | Data type | Tick | What it is in Pounce |
 |---|---|---|---|
@@ -38,7 +38,7 @@ Tick exactly these 9 boxes and nothing else.
 | Search History | Search History | No | |
 | Identifiers | **User ID** | **Yes** | The server's player id, and a one-way hash of the Sign in with Apple id. |
 | Identifiers | **Device ID** | **Yes** | The server-made device id, plus the push tokens for notifications, the widget and Live Activities. Not the IDFA or IDFV. The first-run funnel keys its rows by a keyed hash of the device id. |
-| Purchases | Purchase History | No | Pounce sells nothing. |
+| Purchases | **Purchase History** | **Yes** | Pounce Pass product ID, Apple original transaction ID, status, and expiration date so your pass works across your devices and the web, plus the plan type in our first-party funnel. Payment details stay with Apple. |
 | Usage Data | **Product Interaction** | **Yes** | Which tips were seen, archived tables, settings, and for players 13 and over a count of the times of day they play (for reminder timing). The first-run funnel: when the device first reached each getting-started step (age check, name, Home, first table, first move, first finished game, notifications answer) and the days it was used. |
 | Usage Data | Advertising Data | No | |
 | Usage Data | **Other Usage Data** | **Yes** | Requests to play, invite links and their answers, nudges. The first-run funnel: invites sent and opened, and how the device first came (on its own, an invite link, a pasted invite). |
@@ -48,7 +48,7 @@ Tick exactly these 9 boxes and nothing else.
 
 ### Question 3: for each ticked type
 
-Linked and tracking are the same for all 9 types. Four of them are also used for Analytics: the first-run funnel on our own server (first-run funnel design, Part 3).
+Linked and tracking are the same for all 10 types. Five of them are also used for Analytics: the first-run funnel on our own server (first-run funnel design, Part 3, and Pounce Pass design §6.5).
 
 | Data type | Purposes (tick only these) | Linked to the user's identity? | Used for tracking? |
 |---|---|---|---|
@@ -58,11 +58,12 @@ Linked and tracking are the same for all 9 types. Four of them are also used for
 | Other User Content | App Functionality | Yes | No |
 | User ID | App Functionality | Yes | No |
 | Device ID | App Functionality, Analytics | Yes | No |
+| Purchase History | App Functionality, Analytics | Yes | No |
 | Product Interaction | App Functionality, Analytics | Yes | No |
 | Other Usage Data | App Functionality, Analytics | Yes | No |
 | Other Data Types | App Functionality, Analytics | Yes | No |
 
-- Tick **Analytics** only for Device ID, Product Interaction, Other Usage Data and Other Data Types. Do **not** tick Third-Party Advertising, Developer's Advertising or Marketing, Product Personalization or Other Purposes for any type.
+- Tick **Analytics** only for Device ID, Purchase History, Product Interaction, Other Usage Data and Other Data Types. Do **not** tick Third-Party Advertising, Developer's Advertising or Marketing, Product Personalization or Other Purposes for any type.
 - Analytics here is first-party only: the funnel runs on our own server (Cloudflare D1), with no analytics SDK and no other company receiving it.
 - "Linked" is Yes because the server keys everything to a player id, even for guests who never sign in.
 - Tracking is No. There is no ad SDK, no IDFA, no data broker and no sharing with other companies' apps.
@@ -71,7 +72,7 @@ Linked and tracking are the same for all 9 types. Four of them are also used for
 ### Result to check on the product page preview
 
 - **Data Used to Track You:** none.
-- **Data Linked to You:** Contact Info, User Content, Identifiers, Usage Data, Other Data.
+- **Data Linked to You:** Contact Info, User Content, Identifiers, Purchases, Usage Data, Other Data.
 - **Data Not Linked to You:** none.
 
 ## App Tracking Transparency

@@ -183,3 +183,19 @@ FROM page_views
 WHERE day >= date('now', '-30 days')
 GROUP BY day
 ORDER BY day DESC;
+
+-- name: pass
+-- Pounce Pass funnel: trials started, pass sheet shown, production purchases, and sandbox purchases.
+WITH cohort AS (
+  SELECT id FROM devices
+  WHERE created_at IS NOT NULL AND created_at >= unixepoch('now', '-30 days') * 1000
+),
+steps (n, milestone) AS (
+  VALUES (1, 'trial_started'), (2, 'pass_sheet_shown'), (3, 'pass_purchased'), (4, 'pass_sandbox_purchased')
+)
+SELECT s.milestone, COUNT(m.id) AS devices,
+  ROUND(100.0 * COUNT(m.id) / NULLIF((SELECT COUNT(*) FROM cohort), 0), 1) AS pct_of_installs
+FROM steps s
+LEFT JOIN milestones m ON m.milestone = s.milestone AND m.id IN (SELECT id FROM cohort)
+GROUP BY s.n, s.milestone
+ORDER BY s.n;

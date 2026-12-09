@@ -22,6 +22,12 @@ export const SERVER_MILESTONES = [
   "game_with_human",
   /** A finished game with someone seated from another device. */
   "game_with_device",
+  /** The 14-day Pounce Pass trial started on the first gated action. */
+  "trial_started",
+  /** First verified Production Pounce Pass purchase or offer redemption (`game` holds plan). */
+  "pass_purchased",
+  /** First verified Sandbox Pounce Pass purchase (TestFlight / App Review; kept separate from production). */
+  "pass_sandbox_purchased",
 ] as const;
 
 /** Steps the app reports (`POST /v1/funnel`), all after the age check. */
@@ -42,6 +48,8 @@ export const APP_MILESTONES = [
   "push_answered",
   /** The notifications prompt was answered yes. */
   "push_allowed",
+  /** Pounce Pass sheet shown (teens and adults only, never kittens). */
+  "pass_sheet_shown",
 ] as const;
 
 export type ServerMilestone = (typeof SERVER_MILESTONES)[number];

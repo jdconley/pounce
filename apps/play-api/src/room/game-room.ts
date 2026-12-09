@@ -3,7 +3,7 @@ import { DurableObject } from "cloudflare:workers";
 import { servedAt, storeKnown } from "../app/live";
 import { gameUnsupported, refused } from "../app/status";
 import { APP_HEADER, parseApp } from "../app/version";
-import { devSpeed, linkOn, nudgeOn, tvOn } from "../env";
+import { devSpeed, linkOn, nudgeOn, passOn, tvOn } from "../env";
 import { reached } from "../funnel/funnel";
 import { roomSteps } from "../funnel/room";
 import { DEFAULT_GAME, GAMES_HEADER, gamesFor, gamesOn, gameTitle, type GameId } from "../games";
@@ -13,6 +13,7 @@ import { yourMoveBody } from "../notify/copy";
 import { deliverToPlayer } from "../notify/deliver";
 import { gate } from "../notify/policy";
 import { nudgePush, playAgainPush, retirePush, yourMoveContext, yourMovePush } from "../notify/pushes";
+import { requirePassForTable } from "../pass/pass";
 import { player as playerRpc } from "../players/accounts";
 import { PERSON_ID, PLAYER_ID } from "../players/ids";
 import { parseClientMessage } from "../protocol";
@@ -325,6 +326,21 @@ export class GameRoom extends DurableObject<Env> {
     if (msg.t === "nudge" && !core.sameRoom()) {
       const target = core.state.seats[msg.seat]?.playerId;
       if (target && (await anyBlocked(this.env, [target], mine()))) return { t: "nudgeSent", seat: msg.seat };
+    }
+    if (passOn(this.env) && (msg.t === "start" || msg.t === "rematch")) {
+      const hasScreen = (core.state.screens?.length ?? 0) > 0;
+      const seatedHumans = core.state.seats
+        .filter((s) => s.kind === "human" && s.deviceId)
+        .map((s) => s.deviceId as string);
+      const later = (work: Promise<unknown>) => this.ctx.waitUntil(work);
+      if (msg.t === "start" && hasScreen) {
+        const ok = await requirePassForTable(this.env, deviceId, seatedHumans, Date.now(), later);
+        if (!ok) return error("pass_required");
+      } else if (msg.t === "rematch") {
+        const others = hasScreen ? [...seatedHumans, core.state.hostDeviceId] : [core.state.hostDeviceId];
+        const ok = await requirePassForTable(this.env, deviceId, others, Date.now(), later);
+        if (!ok) return error("pass_required");
+      }
     }
     return null;
   }

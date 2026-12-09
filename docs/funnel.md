@@ -32,6 +32,9 @@ The server records these itself:
 | `game_finished` | A game the device had a seat in ended. |
 | `game_with_human` | A finished game with two or more people seated (pass and play counts). |
 | `game_with_device` | A finished game with someone seated from another device. |
+| `trial_started` | The device's 14-day Pounce Pass trial started on its first gated action. |
+| `pass_purchased` | A verified Production Pounce Pass transaction was synced. |
+| `pass_sandbox_purchased` | A verified Sandbox Pounce Pass transaction was synced (kept separate from Production). |
 
 The app reports these (`POST /v1/funnel`, only after the age check; app 1.2 and later):
 
@@ -45,6 +48,7 @@ The app reports these (`POST /v1/funnel`, only after the age check; app 1.2 and 
 | `invite_pasted` | The app opened an invite from the clipboard. |
 | `push_answered` | The notifications prompt was answered. |
 | `push_allowed` | It was answered yes. |
+| `pass_sheet_shown` | The Pounce Pass sheet was shown (teens and adults only). |
 
 `source` is how the device first came, as the app saw it until it first opened a table:
 `organic`, `join_link` (a `/j` table link), `pounce_link` (a `/p` request to play) or `paste`.
@@ -75,6 +79,7 @@ devices minted in the last 30 days (change `'-30 days'` for another window).
 | `retention` | Day 1, day 7 and any return in days 1 to 7, per weekly cohort. |
 | `by_game` | Which game devices first played and finished. |
 | `invite_pages` | Invite pages opened per day, and link previews. |
+| `pass` | Pounce Pass trials started, pass sheet shown, and purchases (Production vs. Sandbox). |
 
 From `apps/play-api`, with Wrangler signed in to the Conley Chaos Cloudflare account
 (`pnpm exec wrangler login` once). `funnel/query.sh` runs saved queries by name (none: all of

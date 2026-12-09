@@ -12,6 +12,7 @@ import { gate } from "../notify/policy";
 import { streakBlock } from "../notify/pushes";
 import { decide, dueSlots, emptyNotifyState, nextWake, noteSent, noteTurn, type NotifyState, type PairFacts, type ReminderInput } from "../notify/reminders";
 import { notifySettings, type NotifySettings } from "../notify/settings";
+import { emptyPass, mergePass, type Entitlement, type StoredPass } from "../pass/rules";
 import { claimAnswer, KEEP_MS, restingUntil, type Answer, type PounceRow, type Target } from "../pounce/limits";
 import { createTables, drawable, listTables, removeTable, upsertTable, type TableEntry } from "../room/tables";
 import { addDays, dayKey, FALLBACK_ZONE, type Day } from "../streaks/clock";
@@ -81,6 +82,8 @@ export type PlayerExport = {
   pairBest?: number;
   /** The players this one blocked. Absent from older exports. */
   blocks?: BlockRow[];
+  /** Pounce Pass state (trial start, grandfathering, Apple entitlement). Absent from older exports. */
+  pass?: StoredPass | null;
 };
 
 /** A player this one blocked: their id, the person and name they had at the table, and when. */
@@ -400,7 +403,52 @@ export class Player extends DurableObject<Env> {
       personal: this.personal(),
       pairBest: this.pairBest(),
       blocks: this.blocks(),
+      pass: this.passRecord(),
     };
+  }
+
+  /** Stored Pounce Pass record for this player (null if never written). */
+  passRecord(): StoredPass | null {
+    const raw = this.getMeta("pass");
+    if (typeof raw !== "string") return null;
+    try {
+      return JSON.parse(raw) as StoredPass;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Merges `patch` into this player's Pounce Pass state. */
+  updatePass(patch: Partial<StoredPass>, now: number): StoredPass | null {
+    if (!this.exists()) return null;
+    const next = mergePass(
+      this.passRecord() ?? emptyPass(),
+      {
+        grandfathered: patch.grandfathered ?? false,
+        trialStartedAt: patch.trialStartedAt ?? null,
+        entitlement: patch.entitlement ?? null,
+      },
+      now,
+    );
+    this.setMeta("pass", JSON.stringify(next));
+    return next;
+  }
+
+  /** Applies an Apple notification entitlement update to this player. */
+  applyEntitlement(entitlement: Entitlement, now: number): StoredPass | null {
+    if (!this.exists()) return null;
+    const next = mergePass(this.passRecord() ?? emptyPass(), { grandfathered: false, trialStartedAt: null, entitlement }, now);
+    this.setMeta("pass", JSON.stringify(next));
+    return next;
+  }
+
+  /** Clears a stale family-shared entitlement on this player. */
+  clearFamilyEntitlement(): string | null {
+    const current = this.passRecord();
+    if (!current?.entitlement?.familyShared) return null;
+    const tx = current.entitlement.originalTransactionId;
+    this.setMeta("pass", JSON.stringify({ ...current, entitlement: null }));
+    return tx;
   }
 
   // MARK: blocks
@@ -473,6 +521,10 @@ export class Player extends DurableObject<Env> {
     if (merged) this.setMeta("personal", JSON.stringify(merged));
     if ((e.pairBest ?? 0) > this.pairBest()) this.setMeta("pair_best", e.pairBest as number);
     for (const row of e.blocks ?? []) this.block(row);
+    if (e.pass) {
+      const mergedPass = mergePass(this.passRecord(), e.pass, now);
+      this.setMeta("pass", JSON.stringify(mergedPass));
+    }
   }
 
   /** Empties a merged player, leaving a pointer to `to` for 30 days. */

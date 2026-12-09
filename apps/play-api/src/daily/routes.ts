@@ -1,3 +1,6 @@
+import { APP_HEADER } from "../app/version";
+import { isBoardLocked, requirePassForAction } from "../pass/pass";
+import { FREE_DAILY_GAMES } from "../pass/rules";
 import { player, resolveMe } from "../players/accounts";
 import { PERSON_ID, sha256Hex } from "../players/ids";
 import { BOARD_HASH_HEADER, BOARD_ROLE_HEADER } from "../players/player";
@@ -67,10 +70,23 @@ export async function who(request: Request, env: Env, deviceId: string): Promise
  * `POST /v1/daily/{game}/start` for `playerId` at `now`: the run for the player's day, made on
  * the first start. Exported so the tests can start at a made-up time.
  */
-export async function startRun(env: Env, deviceId: string, playerId: string, game: string, now: number, rules?: string): Promise<Response> {
+export async function startRun(
+  env: Env,
+  deviceId: string,
+  playerId: string,
+  game: string,
+  now: number,
+  rules?: string,
+  appHeader?: string | null,
+  later: Later = () => undefined,
+): Promise<Response> {
   const module = dailyModule(game, env);
   const secret = env.TOKEN_SECRET;
   if (!module || !secret) return notFound();
+  if (!FREE_DAILY_GAMES.has(module.id)) {
+    const gate = await requirePassForAction(env, deviceId, appHeader, now, later);
+    if (!gate.ok) return json(402, { error: "pass_required", trialEndedAt: gate.trialEndedAt });
+  }
   if (!(await limiter(env, `daily-start:${deviceId}`).take("daily-start", STARTS_PER_HOUR, HOUR_MS, now))) {
     return json(429, { error: "rate_limited" });
   }
@@ -190,7 +206,16 @@ async function getBoard(request: Request, env: Env, deviceId: string): Promise<R
     const valid = DATE.test(asked) && !Number.isNaN(Date.parse(`${asked}T00:00:00Z`)) && addDays(asked, 0) === asked;
     if (!valid || asked > day.day || daysBetween(asked, day.day) > BOARD_DAYS) return badRequest();
   }
-  return json(200, await player(env, playerId).board(asked ?? day.day, now));
+  const board = await player(env, playerId).board(asked ?? day.day, now);
+  if (await isBoardLocked(env, deviceId, request.headers.get(APP_HEADER), now)) {
+    const games = board.games.map((g) => ({
+      ...g,
+      rows: FREE_DAILY_GAMES.has(g.game) ? g.rows.filter((r) => r.player === playerId) : [],
+    }));
+    const dishRows = board.dish.rows.filter((r) => r.player === playerId);
+    return json(200, { ...board, games, dish: { rows: dishRows }, locked: true });
+  }
+  return json(200, board);
 }
 
 /** `GET /v1/daily/stats?person=`: the player's stats for each listed game. */
@@ -220,6 +245,11 @@ async function boardSocket(request: Request, env: Env, deviceId: string): Promis
     headers.set(BOARD_ROLE_HEADER, "tv");
     headers.set(BOARD_HASH_HEADER, hash);
   } else {
+    if (await isBoardLocked(env, deviceId, request.headers.get(APP_HEADER), Date.now())) {
+      const res = json(402, { error: "pass_required" });
+      res.headers.set("x-pounce-error", "pass_required");
+      return res;
+    }
     const found = await who(request, env, deviceId);
     if (typeof found !== "string") return found;
     playerId = found;
@@ -245,9 +275,11 @@ export function dailyRoute(method: string, pathname: string): Route | null {
   if (method === "GET" && pathname === "/v1/daily/stats") return getStats;
   const start = method === "POST" ? START.exec(pathname) : null;
   if (start) {
-    return async (request, env, deviceId) => {
+    return async (request, env, deviceId, later) => {
       const playerId = await who(request, env, deviceId);
-      return typeof playerId === "string" ? startRun(env, deviceId, playerId, start[1] as string, Date.now(), await rulesAsked(request)) : playerId;
+      return typeof playerId === "string"
+        ? startRun(env, deviceId, playerId, start[1] as string, Date.now(), await rulesAsked(request), request.headers.get(APP_HEADER), later)
+        : playerId;
     };
   }
   const run = RUN.exec(pathname);

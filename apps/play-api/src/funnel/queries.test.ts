@@ -77,7 +77,17 @@ beforeAll(async () => {
 
 describe("saved funnel queries", () => {
   test("the file holds the queries docs/funnel.md names, and they name every step", () => {
-    expect(Object.keys(QUERIES)).toEqual(["funnel", "side_steps", "median_times", "by_source", "by_platform", "retention", "by_game", "invite_pages"]);
+    expect(Object.keys(QUERIES)).toEqual([
+      "funnel",
+      "side_steps",
+      "median_times",
+      "by_source",
+      "by_platform",
+      "retention",
+      "by_game",
+      "invite_pages",
+      "pass",
+    ]);
     for (const step of [...SERVER_MILESTONES, ...APP_MILESTONES]) expect(FILE).toContain(`'${step}'`);
   });
 
@@ -165,5 +175,14 @@ describe("saved funnel queries", () => {
   test("invite pages", () => {
     const [day] = run("invite_pages");
     expect(day).toMatchObject({ table_link_opened: 1, table_link_previews: 1, play_link_opened: 1, play_link_previews: 0 });
+  });
+
+  test("pass funnel query runs cleanly", () => {
+    expect(run("pass").map((r) => [r.milestone, r.devices])).toEqual([
+      ["trial_started", 0],
+      ["pass_sheet_shown", 0],
+      ["pass_purchased", 0],
+      ["pass_sandbox_purchased", 0],
+    ]);
   });
 });

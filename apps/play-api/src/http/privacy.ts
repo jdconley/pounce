@@ -8,7 +8,7 @@
 import { CACHE, CSP, docPage } from "./layout";
 
 const BODY = `<h1>Pounce privacy policy</h1>
-<p class="updated">Last updated 27 November 2026</p>
+<p class="updated">Last updated 8 December 2026</p>
 <p>Pounce is a game app for couples and families, made by Conley Chaos LLC ("we"). This page says what the app and its server keep, why, who else handles it, for how long, and how to delete it. Pounce has no ads, no tracking, no third-party analytics and no third-party SDKs. We never sell your data and never share it for advertising. The only companies that handle it are the service providers named below, and only to run Pounce.</p>
 
 <h2>What we keep</h2>
@@ -24,14 +24,15 @@ const BODY = `<h1>Pounce privacy policy</h1>
 <li><strong>Requests to play</strong> you send or answer, and the invite links you make.</li>
 <!--daily--><li><strong>Daily puzzles:</strong> each puzzle you start, every move you make in it, when you started and finished, your result, and your stats for each puzzle. Our server checks every move and works out every result.</li>
 <!--/daily--><li><strong>How new players get started:</strong> for each device, the first time it reached each step of getting started (the age check, picking a name, Home, a first table, a first move, a first finished game, an invite sent or opened, the notifications question), which days it was used, the app version, the phone's language and region (like en-US), and whether an invite brought it. It is kept under a scrambled form of the device id, with no names, players, accounts or tables. We use it only to see where new players get stuck, on our own server. We also count how many times a day invite pages are opened, with nothing about who opened them.</li>
-<li><strong>Sign in with Apple</strong>, if you use it: a one-way hash of the id Apple gives us, and, when our revocation key is set up, Apple's refresh token, kept only so we can revoke it when you delete your account. We ask Apple for no email and no name.</li>
+<li><strong>Sign in with Apple</strong>, if you use it (in the app or in a browser): a one-way hash of the id Apple gives us, and, when our revocation key is set up, Apple's refresh token, kept only so we can revoke it when you delete your account. We ask Apple for no email and no name.</li>
+<li><strong>Pounce Pass:</strong> if you start a free trial or get Pounce Pass (monthly, yearly or Lifetime, directly or through Apple Family Sharing), we keep your trial start date and the Apple transaction id, product id, status and expiration date so your pass works across your devices and the web, and the plan type in our own getting-started counts above. Payment details stay with Apple.</li>
 </ul>
 <!--consent--><p>We never collect contacts, location, photos, ad identifiers or messages, and no phone numbers except a parent's, given to us to consent for a child (below). Invites go through the share sheet or a QR code; Pounce never reads your contacts.</p><!--/consent--><!--plain--><p>We never collect contacts, location, photos, ad identifiers, phone numbers or messages. Invites go through the share sheet or a QR code; Pounce never reads your contacts.</p><!--/plain-->
 
 <h2 id="web">Playing in a browser</h2>
 <p>Pounce also plays in a web browser at play.conleychaos.com/play. It keeps the same things as the app, in the same places, with these differences:</p>
 <ul>
-<li>The browser keeps the device id and the names and cats of the people playing on it in its own local storage, with your sound and tip settings. Pounce sets no cookies.</li>
+<li>The browser keeps the device id and the names and cats of the people playing on it in its own local storage, with your sound and tip settings. Pounce sets no tracking cookies (Sign in with Apple in a browser uses one temporary 10-minute state cookie that is cleared when sign-in finishes).</li>
 <li>The browser saves the game's own files so it opens quickly and offline. They hold nothing about you.</li>
 <li>The age check asks the year you were born and keeps only the age band, as the app does.</li>
 <li>If you turn on alerts, we keep the address your browser gives us for its push service (Google for Chrome, Mozilla for Firefox, Apple for Safari, Microsoft for Edge) and send alerts there. Each alert is encrypted for your browser alone: the push service delivers it but can't read it. Turning alerts off, or Delete my data, forgets the address.</li>
@@ -68,6 +69,7 @@ const BODY = `<h1>Pounce privacy policy</h1>
 <li>A player merged into an account: a forwarding record for 30 days.</li>
 <li>A push token: until Apple tells us it no longer works, or the app sends a new one.</li>
 <li>Getting-started steps: a year after the device was last used. Invite page counts: a year.</li>
+<li>Pounce Pass purchase records: while active or until you delete your data (Apple keeps your purchase history so Restore always works). Your device's anonymous trial-start date stays on the device record so trials don't reset on delete.</li>
 <li>Everything else: until you delete it, or until it expires as above.</li>
 </ul>
 

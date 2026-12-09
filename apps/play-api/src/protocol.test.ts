@@ -17,6 +17,7 @@ describe("ErrorCode", () => {
       bad_name: true,
       not_allowed: true,
       blocked: true,
+      pass_required: true,
       internal: true,
       not_lobby: true,
       in_game: true,
@@ -77,7 +78,7 @@ describe("ErrorCode", () => {
       own_card: true,
       must_follow: true,
     };
-    expect(Object.keys(codes)).toHaveLength(61);
+    expect(Object.keys(codes)).toHaveLength(62);
   });
 });
 

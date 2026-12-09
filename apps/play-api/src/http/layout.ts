@@ -112,7 +112,7 @@ const LOGO = `<img src="${MEDIA.logo}" alt="" width="44" height="44">`;
 export const APPLE_CREDIT =
   "Apple, the Apple logo, iPhone and iPad are trademarks of Apple Inc., registered in the U.S. and other countries and regions. App Store is a service mark of Apple Inc.";
 
-type Current = "home" | "support" | "privacy" | undefined;
+type Current = "home" | "support" | "privacy" | "terms" | undefined;
 
 const header = (links: boolean, current: Current): string => {
   if (!links) return `<header class="top"><span class="brand">${LOGO}Pounce</span></header>`;
@@ -125,7 +125,7 @@ const footer = (links: boolean, credit: boolean): string =>
   links
     ? `<footer class="foot"><div class="wrap">
 <p><strong>Pounce: Family Games</strong><br>Family game night, every night.</p>
-<ul><li><a href="/support">Support</a></li><li><a href="/privacy">Privacy policy</a></li><li><a href="https://conleychaos.com">Conley Chaos LLC</a></li></ul>
+<ul><li><a href="/support">Support</a></li><li><a href="/privacy">Privacy policy</a></li><li><a href="/terms">Terms</a></li><li><a href="https://conleychaos.com">Conley Chaos LLC</a></li></ul>
 <p>&copy; 2026 Conley Chaos LLC</p>${credit ? `\n<small>${APPLE_CREDIT}</small>` : ""}
 </div></footer>`
     : `<footer class="foot"><div class="wrap"><p><strong>Pounce: Family Games</strong><br>&copy; 2026 Conley Chaos LLC</p></div></footer>`;

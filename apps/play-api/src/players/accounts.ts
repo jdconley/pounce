@@ -1,5 +1,6 @@
 import { endKitten, parentGone, parentMerged } from "../kittens/kittens";
 import { forgetLinks } from "../links/links";
+import { forgetPassOnDelete, syncPassOnSignIn } from "../pass/pass";
 import { tablesFor } from "../room/tables";
 import { leaveAllPairs, mergePairs, syncPairPeople } from "../streaks/pairs";
 import { streaksOn } from "../streaks/profile";
@@ -278,7 +279,7 @@ export async function signIn(
     const own = (await player(env, guestId).identities()).some((r) => r.provider === p.id && r.subjectHash === hash);
     if (!own) return fail(409, "already_signed_in");
   }
-  const secret = (await p.secret?.(parsed.proof, env, fetcher, nowSec(now))) ?? null;
+  const secret = (await p.secret?.(parsed.proof, env, fetcher, nowSec(now), verified.clientId)) ?? null;
   const identity = { provider: p.id, subjectHash: hash, deviceId, secret };
   const bound = await identities(env).bind(p.id, hash, guestId);
   // A sign-in identity is bound without a verifier, so `bind` never reports a mismatch for one.
@@ -297,6 +298,7 @@ export async function signIn(
   const { account } = await index.players();
   if (account === null) await index.setAccount(owner);
   await player(env, owner).attachDevice(deviceId, now);
+  await syncPassOnSignIn(env, deviceId, owner, now).catch(() => undefined);
   const meta = await player(env, owner).meta();
   return {
     ok: {
@@ -340,7 +342,7 @@ export async function linkIdentity(
   if (verified.nonce && !(await identities(env).useNonce(verified.nonce.hash, verified.nonce.expiresAt, now))) {
     return fail(401, "bad_proof");
   }
-  const secret = (await p.secret?.(parsed.proof, env, fetcher, nowSec(now))) ?? null;
+  const secret = (await p.secret?.(parsed.proof, env, fetcher, nowSec(now), verified.clientId)) ?? null;
   await self.addIdentity({ provider: p.id, subjectHash: hash, deviceId: null, secret });
   if (existing && existing.playerId !== me) {
     await merge(env, existing.playerId, me, now);
@@ -404,6 +406,7 @@ export async function deleteMe(env: Env, me: string, now: number, fetcher: typeo
   // Parent consent (plan decisions 10, 11): a kitten's record goes; a parent is unlinked from theirs.
   await endKitten(env, me);
   await parentGone(env, me);
+  await forgetPassOnDelete(env, me, exported.devices, exported.pass ?? null).catch(() => undefined);
   await Promise.all(exported.devices.map((d) => device(env, d).forgetPlayer(me)));
   await eachRoom(
     exported.tables.map((t) => t.code),

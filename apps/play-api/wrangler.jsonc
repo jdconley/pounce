@@ -119,7 +119,14 @@
     // It tells apps a version exists, so it must never be ahead of the App Store: bump it only
     // after Apple's own lookup (https://itunes.apple.com/lookup?id=6829560061) shows the new
     // version, in the release-live pass that updates the sites, never in the release PR.
-    "APP_LATEST": "1.4"
+    "APP_LATEST": "1.4",
+    // Web Sign in with Apple Services ID (`com.conleychaos.play.web`). Set once configured in Apple Developer Portal.
+    "SIWA_WEB_CLIENT_ID": "",
+    // Pounce Pass (docs/superpowers/specs/2026-12-07-pounce-pass-design.md): 14-day card-free trial
+    // + StoreKit 2 household pass. Off until 1.5 and its App Store Connect products are ready for review.
+    "PASS": "off",
+    "PASS_CUTOFF_AT": "",
+    "PASS_CUTOFF_BUILD": ""
   },
   // The first-run funnel (src/funnel, docs/funnel.md): anonymous devices and when each first
   // reached each step, queried by hand with `wrangler d1 execute conleychaos-play-funnel --remote`.
@@ -142,7 +149,8 @@
       { "name": "SCREEN_LINKS", "class_name": "ScreenLinks" },
       { "name": "DAILY_PUZZLES", "class_name": "DailyPuzzle" },
       { "name": "DAILY_RUNS", "class_name": "DailyRun" },
-      { "name": "BOARD_TOKENS", "class_name": "BoardTokens" }
+      { "name": "BOARD_TOKENS", "class_name": "BoardTokens" },
+      { "name": "PASS_TX", "class_name": "PassTransactions" }
     ]
   },
   "migrations": [
@@ -153,7 +161,8 @@
     { "tag": "v5", "new_sqlite_classes": ["Consents", "KittenIndex"] },
     { "tag": "v6", "new_sqlite_classes": ["Limiter", "Reports"] },
     { "tag": "v7", "new_sqlite_classes": ["ScreenLinks"] },
-    { "tag": "v8", "new_sqlite_classes": ["DailyPuzzle", "DailyRun", "BoardTokens"] }
+    { "tag": "v8", "new_sqlite_classes": ["DailyPuzzle", "DailyRun", "BoardTokens"] },
+    { "tag": "v9", "new_sqlite_classes": ["PassTransactions"] }
   ],
   // Invocation logs would record each request URL, which carries room codes.
   "observability": { "enabled": true, "logs": { "invocation_logs": false } }

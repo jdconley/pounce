@@ -161,6 +161,11 @@ export async function worker(
     dailyTest?: boolean;
     /** The first-run funnel's database (`FUNNEL`, D1). Unbound unless asked for, as in most tests. */
     funnel?: boolean;
+    /** Pounce Pass (`PASS=on`) and `PASS_TX` Durable Object. */
+    pass?: boolean;
+    passCutoffAt?: string;
+    passCutoffBuild?: string;
+    siwaWebClientId?: string;
     /** Apple's public lookup (itunes.apple.com). Without it the lookup fails, as for any host a test doesn't fake. */
     lookup?: (request: MiniflareRequest) => MiniflareResponse | Promise<MiniflareResponse>;
   },
@@ -189,6 +194,7 @@ export async function worker(
       ...(options.consent
         ? { CONSENTS: { className: "Consents", useSQLite: true }, KITTENS: { className: "KittenIndex", useSQLite: true } }
         : {}),
+      ...(options.pass ? { PASS_TX: { className: "PassTransactions", useSQLite: true } } : {}),
     },
     bindings: {
       TOKEN_SECRET: SECRET,
@@ -217,6 +223,10 @@ export async function worker(
       ...(options.appStoreUrl === undefined ? {} : { APP_STORE_URL: options.appStoreUrl }),
       ...(options.consent && options.consentFlag !== false ? { CONSENT: "on" } : {}),
       ...(options.consent && options.twilio !== false ? TWILIO : {}),
+      ...(options.pass ? { PASS: "on" } : {}),
+      ...(options.passCutoffAt ? { PASS_CUTOFF_AT: options.passCutoffAt } : {}),
+      ...(options.passCutoffBuild ? { PASS_CUTOFF_BUILD: options.passCutoffBuild } : {}),
+      ...(options.siwaWebClientId ? { SIWA_WEB_CLIENT_ID: options.siwaWebClientId } : {}),
     },
     ...(options.persist ? { durableObjectsPersist: options.persist } : {}),
     ...(options.funnel ? { d1Databases: { FUNNEL: "funnel" } } : {}),
