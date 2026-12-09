@@ -220,7 +220,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.conleychaos.play
         PRODUCT_NAME: PounceTV
-        MARKETING_VERSION: "1.4.1"
+        MARKETING_VERSION: "1.5"
         TARGETED_DEVICE_FAMILY: "3"
         INFOPLIST_FILE: PounceTV/Info.plist
         CODE_SIGN_ENTITLEMENTS: PounceTV/PounceTV.entitlements

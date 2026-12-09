@@ -39,6 +39,14 @@ on:
         description: One-off, before the first Apple TV upload - only add the tvOS platform to the App Store Connect app record, nothing else (runs on any branch; does nothing once it is there)
         type: boolean
         default: false
+      setup_pass_products:
+        description: Create/verify Pounce Pass subscription group, Monthly/Yearly/Lifetime IAPs (Family Sharing ON), and tester Offer Code in App Store Connect (idempotent; skips builds/uploads)
+        type: boolean
+        default: false
+      pass_offer_code:
+        description: Optional custom tester offer code (e.g. POUNCEFRIEND); leave blank for 25 one-time-use codes
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -80,7 +88,9 @@ jobs:
         run: |
           app_paths='^(apps/play-ios/|\.github/workflows/ios\.yml$)'
           kit_paths='^(apps/play-api/fixtures/|apps/play-api/src/funnel/milestones\.ts$|apps/play-api/src/daily/sniff/words/)'
-          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "${{ inputs.setup_pass_products }}" = true -o "${{ inputs.add_tvos_platform }}" = true ]; then
+            app=false kit=false
+          elif [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             app=true kit=true
           else
             files=$(git diff --name-only HEAD^1 HEAD)
@@ -433,14 +443,43 @@ jobs:
           trap 'rm -f "$ASC_KEY_PATH"' EXIT
           scripts/asc-add-platform.swift --version "$version"
 
+  pass-products:
+    name: Setup Pounce Pass in App Store Connect
+    if: github.event_name == 'workflow_dispatch' && inputs.setup_pass_products
+    runs-on: xcode-27
+    timeout-minutes: 15
+    environment: production
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      PASS_OFFER_CODE: ${{ inputs.pass_offer_code }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+      - name: Configure Pounce Pass IAPs, Subscriptions, and Offer Code
+        run: |
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_P8" ]; then
+            echo "::error title=App Store Connect::ASC_KEY_ID, ASC_ISSUER_ID or ASC_KEY_P8 is unset."
+            exit 1
+          fi
+          export ASC_KEY_PATH="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          (umask 077; printenv ASC_KEY_P8 > "$ASC_KEY_PATH")
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          if [ -n "$PASS_OFFER_CODE" ]; then
+            scripts/asc-setup-pass.swift --offer-code "$PASS_OFFER_CODE"
+          else
+            scripts/asc-setup-pass.swift
+          fi
+
   # Uploads the iPhone and the Apple TV builds (one build number for both: App Store Connect keeps a
   # build train per platform) and sends each to the group when its own app changed.
   testflight:
     needs: build
-    # A dispatch with add_tvos_platform makes only that change (tv-platform), no upload.
+    # A dispatch with add_tvos_platform or setup_pass_products makes only that change, no upload.
     if: >-
       github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-      && !inputs.add_tvos_platform
+      && !inputs.add_tvos_platform && !inputs.setup_pass_products
     runs-on: xcode-27
     # Each archive and upload takes ~10-15 min; each distribute waits up to 30 more for App Store
     # Connect processing (the Apple TV build mostly processes while the iPhone one is waited on).
