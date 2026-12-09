@@ -125,7 +125,7 @@
     // Pounce Pass (docs/superpowers/specs/2026-12-07-pounce-pass-design.md): 14-day card-free trial
     // + StoreKit 2 household pass. Advance the date to the public iOS release time when 1.5 goes live.
     "PASS": "on",
-    "PASS_CUTOFF_AT": "2026-12-09T18:22:41Z",
+    "PASS_CUTOFF_AT": "2026-12-09T19:36:42Z",
     "PASS_CUTOFF_BUILD": "202612090923"
   },
   // The first-run funnel (src/funnel, docs/funnel.md): anonymous devices and when each first
