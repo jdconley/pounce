@@ -142,8 +142,7 @@ describe("homePage", () => {
     expect(page).not.toContain("beta");
     expect(page).not.toContain('class="soon"');
     expect(ld(page)).toMatchObject({ installUrl: APP_STORE, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } });
-    // One short line: free, the app on iPhone and iPad, the browser on everything else.
-    expect(page.match(/<p class="fine">Free\. Get the app on iPhone and iPad, or play in the browser on anything else\.<\/p>/g)).toHaveLength(2);
+    expect(page.split("Join an invited table for free. New browser players get 14 days to host family games.")).toHaveLength(3);
     expect(page).not.toContain("Free, for iPhone and iPad.");
   });
 

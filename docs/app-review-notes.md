@@ -1,7 +1,7 @@
 # App Review notes
 
 The text between the two lines below is meant to be pasted into App Store Connect (App Review
-Information, then Notes). It is about 3,500 of App Store Connect's 4,000 characters. Keep it in step
+Information, then Notes). It is within App Store Connect's 4,000-character limit. Keep it in step
 with the app: the birth year, the button names and the consent steps.
 
 ---
@@ -12,11 +12,14 @@ AGE CHECK (first launch)
 The app asks Apple's Declared Age Range. If you don't share, it asks "What year were you born?". Type 1980, tap the check, then "Yes" at "Born in 1980?". This sets the device to an adult. Tap the check to keep the suggested name and cat.
 The answer stays in the Keychain after a reinstall. On a device set as under 18, Settings (the gear on Home) has "Check with Apple" under Account.
 
+POUNCE PASS (iPhone and iPad)
+On a fresh adult device, open the gear on Home, Pounce Pass, then Get Pounce Pass. Select Yearly, Monthly or Lifetime to test the purchase. Restore and Redeem code are on the sheet. Joining a table and Sniff stay free. Hosting starts a 14-day trial without a purchase. Early players keep Lifetime. Under-13 players see no purchase controls.
+
 PLAY ALONE AGAINST THE HOUSE CAT BOT
 Fastest: on Home, tap Practice (Cat Tower).
 Or tap Play on Cat Tower, Tuna Tiles, Birdwatch or Toy Tumble. In the lobby, tap "Add a player", then "House Cat" (Birdwatch needs four seats), then Start. Bots play their own turns.
 Birdwatch: Bid or Pass, name trump, tap a card to play it.
-Toy Tumble (new in 1.4, everyone plays at once): drag to move a toy, tap to turn it, flick down to drop it. Tap a trick, then any box.
+Toy Tumble (everyone plays at once): drag to move a toy, tap to turn it, flick down to drop it. Tap a trick, then any box.
 
 INVITES (optional)
 "Add a player" offers Same room (a QR code), Far away (a link) and This phone (pass the phone). Before Pounce is installed, a link opens a web page that copies the invite for Pounce's Paste button.
@@ -30,7 +33,7 @@ On Home, tap Play on Sniff, Nine Lives, Cat Nap or Box Fort. Our server checks e
 APPLE TV
 No age check or sign-in. On Home, select a game; the TV shows a code and a QR code. In any browser, open play.conleychaos.com/play, type 1980 and a name, tap "Join" and type the code. Tap "Add a player", "House Cat", then Start. Menu (Back) opens the TV's menu.
 
-PURRTRAIT (new in 1.4, draw and guess, starts on a TV)
+PURRTRAIT (starts on a TV)
 On the Apple TV, or at play.conleychaos.com/play/tv in a computer's browser, pick Purrtrait. The TV shows an 8-character code that changes every 30 seconds. Scan the TV's QR code with the iPhone camera, or in the app tap Join on Home and type it. A second player joins the same way from play.conleychaos.com/play in another browser. Tap Start. The drawer's phone shows a word, and the TV shows the drawing as it is drawn. Guesses are said out loud; the drawer taps "Got it", then who said it.
 A drawing goes only from the drawer's phone to that table's TV, through our server, which keeps it in memory until the turn ends. It is never saved or shared. No microphone. There are no House Cats in Purrtrait.
 

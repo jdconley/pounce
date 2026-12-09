@@ -36,10 +36,10 @@ export const BIRDWATCH_TITLE = `${NAME} | Cat Tower, Tuna Tiles and Birdwatch`;
 /** The title with Birdwatch and Toy Tumble on, as in production. */
 export const TUMBLE_TITLE = `${NAME} | Cat Tower, Tuna Tiles, Birdwatch and Toy Tumble`;
 export const DESCRIPTION =
-  "Family game night, every night. Play Cat Tower and Tuna Tiles together on the couch, on the TV or from far away. Free on iPhone, iPad and in any web browser.";
+  "Family game night, every night. Play Cat Tower and Tuna Tiles together on the couch, on the TV or from far away. Guests play free on iPhone, iPad and the web.";
 /** The description with the Daily Dish on, for the page and the app (the Dish is in the app since 1.2). */
 export const DAILY_DESCRIPTION =
-  "Family game night, every night. Play Cat Tower and Tuna Tiles together, and four new puzzles every day. Free on iPhone, iPad and in any web browser.";
+  "Family game night, every night. Play Cat Tower and Tuna Tiles together, and four new puzzles every day. Guests play free on iPhone, iPad and the web.";
 /** The games after the first two, by name, from the flags that are on. All are in the app since 1.4. */
 export const newerGames = (birdwatch: boolean, tumble: boolean, purrtrait = false): string[] => [
   ...(birdwatch ? ["Birdwatch"] : []),
@@ -61,7 +61,7 @@ export const PURRTRAIT_DESCRIPTION =
 export function pageDescription(daily: boolean, birdwatch: boolean, tumble = false, purrtrait = false): string {
   const newer = newerGames(birdwatch, tumble, purrtrait);
   if (newer.length === 0) return daily ? DAILY_DESCRIPTION : DESCRIPTION;
-  return `Family game night, every night. ${and(["Cat Tower", "Tuna Tiles", ...newer])} on iPhone, iPad, Apple TV and the web${daily ? ", and four new puzzles a day" : ". All free"}.`;
+  return `Family game night, every night. ${and(["Cat Tower", "Tuna Tiles", ...newer])} on iPhone, iPad, Apple TV and the web${daily ? ", and four new puzzles a day" : ". Guests play free"}.`;
 }
 
 /** The page's title, from the games that are on. */
@@ -133,7 +133,7 @@ function installBlock(state: InstallState): string {
 ${BROWSER}
 ${qr("Play here in your browser, or scan this with your iPhone to get the app.")}
 </div>
-<p class="fine">Free. Get the app on iPhone and iPad, or play in the browser on anything else.</p>`;
+<p class="fine">Join an invited table for free. New browser players get 14 days to host family games.</p>`;
   }
   if (state.kind === "beta") {
     return `<div class="get">
@@ -403,7 +403,7 @@ function body(state: InstallState, consent: boolean, daily: boolean, birdwatch: 
 <section class="hero" aria-labelledby="top">
 <div class="wrap hero-grid">
 <div>
-<p class="chip">Free family games</p>
+<p class="chip">Family games</p>
 <h1 id="top">Family game night, <span>every night.</span></h1>
 <p class="lede">${games} games for the whole family${daily ? ", and four new puzzles every day" : ""}. Gather round the TV, pass one phone, or play from far away.</p>
 ${install}
