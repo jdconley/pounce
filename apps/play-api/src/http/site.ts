@@ -251,11 +251,11 @@ export function llmsTxt(origin: string, consent = true, daily = false, birdwatch
   const alerts = consent ? "a parent decides whether they get notifications" : "they get no push notifications from our server";
   const text = `# Pounce: Family Games
 
-> Pounce is a free family games app made by Conley Chaos LLC. ${games}
+> Pounce is a family games app made by Conley Chaos LLC. ${games}
 
 Play live together, or take turns over days. The game waits for everyone. Add players in the same room with a QR code, from far away with a link, or by passing one phone. A House Cat bot can hold a seat. To put the table on a TV, open Pounce on Apple TV, or ${origin}/play/tv on any big screen with a browser. Each phone, in the app or the browser, then shows just its own hand. The Apple TV app is on the App Store (${APPLE_TV_URL}). On iPhone, Pounce has turn reminders, a Live Activity and a streak widget.${dish}
 
-Pounce is free. It has no chat, no ads, no tracking and no third-party analytics, and nobody needs an account to play. Children under 13 get a simpler, limited version, and ${alerts}.
+Joining an invited table is free. New browser players get 14 days to host games${daily ? " and play the full Daily Dish. Sniff stays free" : ""}. Earlier players keep lifetime access. Pounce has no chat, no ads, no tracking and no third-party analytics, and nobody needs an account to play. Children under 13 get a simpler, limited version, and ${alerts}.
 
 ## Pages
 

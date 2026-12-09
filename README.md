@@ -61,6 +61,7 @@ version, and a parent decides whether they get turn alerts.
 | 1.3 | Never released: pulled from App Review on 27 November 2026 for 1.4 | Birdwatch and the Cat Tower fixes, which shipped in 1.4 instead. |
 | 1.4 | Released on the App Store on 2 December 2026 (iPhone and iPad) and 30 November 2026 (Apple TV, its first version) | Birdwatch (from 1.3). Toy Tumble, the first real-time game: falling toys, hairballs and tricks, 2 to 6 players at once, every box on the TV. Purrtrait, draw and guess in one room: the drawer draws on their phone, the TV shows it as it's drawn, 2 to 10 players. Nine Lives with nine lives, where a wrong number or a hint costs one, and Pencil to test an idea. Dish clocks that stop when you leave. |
 | 1.4.1 (Apple TV) | Released on the App Store on 1 December 2026 | Nine Lives shows nine lives on the TV. |
+| 1.5 | Prepared for App Review on 9 December 2026 | Pounce Pass, with Monthly, Yearly and Lifetime plans. Early players keep lifetime access. Guests and daily Sniff stay free. [Release notes](docs/whats-new/1.5.md). |
 
 Every merge to `main` that touches the app builds to TestFlight and goes to the Family and Friends
 group (`apps/play-ios/README.md`, TestFlight). What each App Store version says is kept in the
