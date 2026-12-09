@@ -99,6 +99,7 @@ struct DishBand: View {
     private func treat(_ game: DailyGameInfo) -> some View {
         let row = board?.mine(game.id)
         let result = row?.result
+        let locked = model.pass.view.isDailyGameLocked(game.id)
         let side: CGFloat = roomy ? 84 : 56
         return Button {
             Haptics.shared.tick()
@@ -109,7 +110,13 @@ struct DishBand: View {
             VStack(spacing: 6) {
                 DailyTreat(game: game, side: side, done: result?.outcome.finished == true, ended: result != nil)
                     .overlay(alignment: .topTrailing) {
-                        if row?.playing != nil, result == nil {
+                        if locked && result == nil {
+                            Image(systemName: "lock.fill")
+                                .font(.system(size: roomy ? 14 : 11, weight: .black))
+                                .foregroundStyle(Palette.ink)
+                                .padding(4)
+                                .background(Circle().fill(Palette.yellow).overlay(Circle().strokeBorder(Palette.ink, lineWidth: 2)))
+                        } else if row?.playing != nil, result == nil {
                             Circle().fill(Palette.yellow).overlay(Circle().strokeBorder(Palette.ink, lineWidth: 2))
                                 .frame(width: side * 0.26, height: side * 0.26)
                         }
@@ -119,7 +126,11 @@ struct DishBand: View {
                     .foregroundStyle(.white)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
-                label(result.map(game.short) ?? String(localized: "Play", comment: "Home: a daily puzzle not played yet"), done: result != nil)
+                label(
+                    result.map(game.short) ?? (locked
+                        ? String(localized: "Pass", comment: "Home: a daily puzzle locked behind Pounce Pass")
+                        : String(localized: "Play", comment: "Home: a daily puzzle not played yet")),
+                    done: result != nil)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -127,7 +138,10 @@ struct DishBand: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: game.title))
-        .accessibilityValue(result.map(game.spoken) ?? String(localized: "Not played", comment: "VoiceOver: a daily puzzle not played yet"))
+        .accessibilityValue(
+            result.map(game.spoken) ?? (locked
+                ? String(localized: "Needs Pounce Pass", comment: "VoiceOver: a daily puzzle locked behind Pounce Pass")
+                : String(localized: "Not played", comment: "VoiceOver: a daily puzzle not played yet")))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("home.dish.\(game.id)")
     }

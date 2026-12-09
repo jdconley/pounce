@@ -16,6 +16,8 @@ public enum FunnelMilestone: String, CaseIterable, Codable, Sendable {
     /// The notifications prompt was answered, either way.
     case pushAnswered = "push_answered"
     case pushAllowed = "push_allowed"
+    /// Pounce Pass sheet shown (teens and adults only, never kittens).
+    case passSheetShown = "pass_sheet_shown"
 }
 
 /// How this device first came to Pounce (`SOURCES` on the server).

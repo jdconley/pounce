@@ -51,8 +51,8 @@ struct DailyPuzzleScreen: View {
             .safeAreaInset(edge: .top, spacing: 0) { topBar }
             .background { background }
             .task(id: attempt) { await begin() }
-            .task(id: model.daily.enabled == true) {
-                if model.daily.enabled == true { await model.daily.listen() }
+            .task(id: model.daily.enabled == true && !model.pass.view.isExpired) {
+                if model.daily.enabled == true && !model.pass.view.isExpired { await model.daily.listen() }
             }
             .confirmationDialog(
                 String(localized: "Give up?", comment: "Daily puzzle: confirm giving up"), isPresented: $askGiveUp, titleVisibility: .visible
@@ -290,6 +290,11 @@ struct DailyPuzzleScreen: View {
                 case .link(let next): link = next
                 case .accepted: break
                 }
+            }
+        } catch APIError.passRequired {
+            model.showDish()
+            model.presentPassGate {
+                model.playDaily(game)
             }
         } catch APIError.notFound {
             phase = .missing

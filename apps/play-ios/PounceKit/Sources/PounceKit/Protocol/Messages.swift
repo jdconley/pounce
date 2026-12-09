@@ -96,6 +96,7 @@ public struct ErrorCode: RawRepresentable, Codable, Hashable, Sendable {
     public static let easelFull = ErrorCode(rawValue: "easel_full")
     /// A join without the TV's current code (an old QR, a stale typed code, a plain room code).
     public static let notNear = ErrorCode(rawValue: "not_near")
+    public static let passRequired = ErrorCode(rawValue: "pass_required")
     /// The host removed this device or its player from the table: it stays out.
     public static let removed = ErrorCode(rawValue: "removed")
     /// Start without the table's TV connected.

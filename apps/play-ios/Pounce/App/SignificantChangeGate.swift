@@ -92,8 +92,11 @@ enum SignificantChangeGate {
     private static func listen(_ model: AppModel, defaults: UserDefaults) {
         Task { @MainActor [weak model] in
             for await response in AskCenter.shared.responses(for: SignificantAppUpdateTopic.self) {
-                // The kitten-push change's answer is its own (PR 9).
-                guard response.choice.answer == .approval, !KittenPushChange.isItsQuestion(response.question.id, defaults) else { continue }
+                // The kitten-push and Pounce Pass changes' answers are their own.
+                guard response.choice.answer == .approval,
+                      !KittenPushChange.isItsQuestion(response.question.id, defaults),
+                      !PassSignificantChange.isItsQuestion(response.question.id, defaults)
+                else { continue }
                 defaults.set(State.done.rawValue, forKey: key)
                 guard let model else { return }
                 model.account.heldForApproval = false
@@ -178,6 +181,94 @@ enum KittenPushChange {
                       response.choice.answer == .approval else { continue }
                 defaults.set(SignificantChangeGate.State.done.rawValue, forKey: key)
                 model?.kittenPushHeld = false
+                return
+            }
+        }
+    }
+}
+
+/// The third significant change (Pounce Pass design §5.5): adding optional in-app purchases and
+/// subscriptions under US state app-store age laws (TX, UT, LA). Existing users upgrading from
+/// pre-1.5 get Apple's notice (adults) or PermissionKit parent approval (minors). While held,
+/// purchase UI stays hidden; play never waits (existing users are grandfathered). New installs
+/// of 1.5 agreed at download.
+@MainActor
+enum PassSignificantChange {
+    static let changeId = "pounce-pass-2026-12"
+    private static let key = "significantChange.\(changeId)"
+    private static let questionKey = "significantChange.\(changeId).question"
+
+    static let updateDescription = String(
+        localized: "Pounce now offers Pounce Pass, an optional family pass and subscription to host games and play all four Daily Dish puzzles. Existing players keep free lifetime access.",
+        comment: "Shown by iOS when a parent approves, or an adult acknowledges, Pounce Pass")
+
+    static func prepare(_ model: AppModel, defaults: UserDefaults = .standard) {
+        if defaults.string(forKey: key) == nil {
+            let owed = model.people.owner != nil
+            defaults.set((owed ? SignificantChangeGate.State.owed : .done).rawValue, forKey: key)
+        }
+        model.passHeldForApproval = held(defaults) && model.ageBand != .adult
+    }
+
+    private static func held(_ defaults: UserDefaults) -> Bool {
+        let state = defaults.string(forKey: key).flatMap(SignificantChangeGate.State.init)
+        return state == .owed || state == .pending
+    }
+
+    static func check(_ model: AppModel, defaults: UserDefaults = .standard) async {
+        #if DEBUG
+        if PaceSetting.resolve(arguments: CommandLine.arguments, env: ProcessInfo.processInfo.environment).underTest {
+            return settle(model, defaults)
+        }
+        #endif
+        guard let band = model.ageBand, held(defaults) else { return settle(model, defaults) }
+        guard #available(iOS 26.4, *) else { return settle(model, defaults) }
+        let features = await SignificantChangeGate.regulatoryFeatures()
+        let action = SignificantChange.action(
+            requiresConsent: features.contains(.significantAppChangeRequiresParentalConsent),
+            requiresNotice: features.contains(.significantAppChangeRequiresAdultNotification),
+            band: band, isNewInstall: false, done: false)
+        switch action {
+        case .none:
+            settle(model, defaults)
+        case .notifyAdult:
+            if let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first {
+                try? await AgeRangeService.shared.showSignificantUpdateAcknowledgment(
+                    in: scene, updateDescription: updateDescription)
+            }
+            settle(model, defaults)
+        case .askParent:
+            model.passHeldForApproval = true
+            let first = defaults.string(forKey: key) == SignificantChangeGate.State.owed.rawValue
+            defaults.set(SignificantChangeGate.State.pending.rawValue, forKey: key)
+            listen(model, defaults: defaults)
+            if first, let presenter = UIApplication.shared.topViewController {
+                let question = PermissionQuestion(
+                    significantAppUpdateTopic: SignificantAppUpdateTopic(description: updateDescription))
+                defaults.set(question.id.uuidString, forKey: questionKey)
+                try? await AskCenter.shared.ask(question, in: presenter)
+            }
+        }
+    }
+
+    static func isItsQuestion(_ id: UUID, _ defaults: UserDefaults) -> Bool {
+        defaults.string(forKey: questionKey) == id.uuidString
+    }
+
+    private static func settle(_ model: AppModel, _ defaults: UserDefaults) {
+        defaults.set(SignificantChangeGate.State.done.rawValue, forKey: key)
+        model.passHeldForApproval = false
+    }
+
+    @available(iOS 26.4, *)
+    private static func listen(_ model: AppModel, defaults: UserDefaults) {
+        Task { @MainActor [weak model] in
+            for await response in AskCenter.shared.responses(for: SignificantAppUpdateTopic.self) {
+                guard response.question.id.uuidString == defaults.string(forKey: questionKey),
+                      response.choice.answer == .approval else { continue }
+                defaults.set(SignificantChangeGate.State.done.rawValue, forKey: key)
+                model?.passHeldForApproval = false
+                if let model { await model.refreshPass() }
                 return
             }
         }

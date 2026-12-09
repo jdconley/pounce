@@ -109,6 +109,10 @@ final class AppModel {
     let kittens: KittenStore
     /// The kitten-push significant change is owed or a parent said no: the bell stays padlocked.
     var kittenPushHeld = false
+    /// Pounce Pass (StoreKit 2 + server-verified household pass).
+    let pass: PassStore
+    /// True while a regulated minor's parent approval for 1.5's significant change is owed/pending.
+    var passHeldForApproval = false
     /// The Kittens panel opened from a consent notification, on that kitten (consent design D6).
     var kittensPanel: KittensPanelRequest?
     /// Apple's Communication Limits approvals, mirrored up from a kitten's device.
@@ -199,6 +203,7 @@ final class AppModel {
         #endif
         trophies = TrophyStore(service: trophyService)
         daily = Self.makeDaily(api: api, config: config)
+        pass = PassStore(service: api)
         pounces = PounceStore(service: pounceService, file: data.pounces.file, loaded: data.pounces.value)
         #if DEBUG
         let kittenService: any KittenService = Self.debugKittens(arguments: CommandLine.arguments) ?? api
@@ -235,6 +240,8 @@ final class AppModel {
         // Before anything can upload: hold accounts while this update's approval may be owed.
         SignificantChangeGate.prepare(self)
         KittenPushChange.prepare(self)
+        PassSignificantChange.prepare(self)
+        pass.start { [weak self] in !(self?.passHeldForApproval ?? true) }
         communicationLimits = CommunicationLimitsBridge(model: self)
         communicationLimits.start()
         // At launch, background ones too: a push-started live table hands its token over then.
@@ -367,7 +374,7 @@ final class AppModel {
         tips.blocked = { [weak self] in
             guard let self else { return true }
             return pick != nil || inviteShown || expiredInviteShown || offlineInvite != nil || offersPasteInvite
-                || updates.required != nil || kittensPanel != nil
+                || updates.required != nil || kittensPanel != nil || pass.sheetPresented || pass.kittenCardPresented
         }
         tips.onChange = { [weak self] in self?.account.noteLocalChanges() }
         // Home's old one-time archive hint: whoever closed it has learned the tip.
@@ -538,9 +545,21 @@ final class AppModel {
     private func accountsAfterAge() async {
         await SignificantChangeGate.check(self)
         await KittenPushChange.check(self)
+        await PassSignificantChange.check(self)
         await account.uploadProfile()
         await account.sync()
         await uploadGuestNotify()
+        await refreshPass()
+    }
+
+    /// Fetches `/v1/pass` and syncs verified StoreKit 2 entitlements (when not held for approval).
+    func refreshPass() async {
+        await pass.refresh(allowSync: !passHeldForApproval)
+    }
+
+    /// Opens `PassSheet` for teens/adults or the plain `KittenPassCard` for kittens/held minors.
+    func presentPassGate(retry: (@MainActor () async -> Void)? = nil) {
+        pass.presentGate(offersPass: limits.offersPass, heldForApproval: passHeldForApproval, funnel: funnel, retry: retry)
     }
 
     // MARK: Age check (spec §14.1)
@@ -712,6 +731,12 @@ final class AppModel {
     /// One daily puzzle: a new run, the one going, or its end screen.
     func playDaily(_ game: String) {
         guard people.owner != nil, daily.enabled == true, DailyHost.playable(game) != nil else { return }
+        if pass.view.isDailyGameLocked(game) {
+            presentPassGate { [weak self] in
+                self?.playDaily(game)
+            }
+            return
+        }
         closeRoom()
         route = .daily(game: game)
     }
@@ -739,6 +764,11 @@ final class AppModel {
             inviteLink = InviteLink(url: url, at: .now, pairs: Set(pairs))
             return url
         }
+        if pounces.lastPassRequired {
+            inviteShown = false
+            presentPassGate { [weak self] in self?.showInvite() }
+            return nil
+        }
         if let kept = inviteLink, kept.usableWhileResting(now: .now, pairs: pairs), await unused(kept) { return kept.url }
         return nil
     }
@@ -758,9 +788,17 @@ final class AppModel {
         #if DEBUG
         if CommandLine.arguments.contains("-demo-streaks") { return "TB4XN" }
         #endif
-        guard let code = try? await api.createRoom() else { return nil }
-        inviteCode = InviteCode(code: code, at: .now)
-        return code
+        do {
+            let code = try await api.createRoom()
+            inviteCode = InviteCode(code: code, at: .now)
+            return code
+        } catch APIError.passRequired {
+            inviteShown = false
+            presentPassGate()
+            return nil
+        } catch {
+            return nil
+        }
     }
 
     /// The kitten's invite table was opened: the next plus makes a new one.
@@ -959,6 +997,10 @@ final class AppModel {
             } else if first && firstTableCat {
                 room?.firstTablePending = true
             }
+        } catch APIError.passRequired {
+            presentPassGate { [weak self] in
+                await self?.newGame(game, practice: practice, fromHome: fromHome)
+            }
         } catch let error as APIError {
             newGameError = error
         } catch {
@@ -1080,6 +1122,7 @@ final class AppModel {
                 await uploadGuestNotify()
                 await refreshStreaks()
                 await refreshDaily()
+                await refreshPass()
                 await refreshKitten()
                 await kittens.drainRevokes()
                 await pounces.retryPending()
@@ -1382,6 +1425,12 @@ final class AppModel {
     /// Sends a pounce to a pair's partner; the bell's state comes back with the streaks.
     func sendPounce(pair: String, target: PounceTarget) async -> PounceStore.SendResult {
         let result = await pounces.send(pair: pair, target: target, person: people.owner?.id)
+        if pounces.lastPassRequired {
+            presentPassGate { [weak self] in
+                _ = await self?.sendPounce(pair: pair, target: target)
+            }
+            return result
+        }
         // A pounce to a table invites them to it.
         if case .sent = result, case .table(let code) = target { noteInvited(code: code) }
         await refreshStreaks()

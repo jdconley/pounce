@@ -48,12 +48,19 @@ import Observation
 
     // MARK: sending
 
+    /// The last `send` or `share` call was refused with `402 pass_required`.
+    public private(set) var lastPassRequired = false
+
     public func send(pair: String, target: PounceTarget, person: String?) async -> SendResult {
         guard !sending else { return .busy }
         sending = true
+        lastPassRequired = false
         defer { sending = false }
         do {
             return .sent(try await service.send(to: pair, target: target, person: person).id)
+        } catch APIError.passRequired {
+            lastPassRequired = true
+            return .failed
         } catch APIError.rateLimited {
             return .resting
         } catch {
@@ -66,8 +73,16 @@ import Observation
     public func share(target: PounceTarget, person: String?) async -> URL? {
         guard !sending else { return nil }
         sending = true
+        lastPassRequired = false
         defer { sending = false }
-        return try? await service.send(to: nil, target: target, person: person).link
+        do {
+            return try await service.send(to: nil, target: target, person: person).link
+        } catch APIError.passRequired {
+            lastPassRequired = true
+            return nil
+        } catch {
+            return nil
+        }
     }
 
     /// What opening a Messages link found.
