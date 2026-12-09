@@ -120,8 +120,8 @@
     // after Apple's own lookup (https://itunes.apple.com/lookup?id=6829560061) shows the new
     // version, in the release-live pass that updates the sites, never in the release PR.
     "APP_LATEST": "1.4",
-    // Web Sign in with Apple Services ID (`com.conleychaos.play.web`). Set once configured in Apple Developer Portal.
-    "SIWA_WEB_CLIENT_ID": "",
+    // Web Sign in with Apple shares a player’s pass between the app and the browser.
+    "SIWA_WEB_CLIENT_ID": "com.conleychaos.play.web",
     // Pounce Pass (docs/superpowers/specs/2026-12-07-pounce-pass-design.md): 14-day card-free trial
     // + StoreKit 2 household pass. Advance the date to the public iOS release time when 1.5 goes live.
     "PASS": "on",
