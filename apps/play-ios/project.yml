@@ -23,7 +23,7 @@ settings:
     # The iPhone and iPad app's version, and its extensions'. The Apple TV app (the same App Store
     # record, universal purchase) has its own, under PounceTV: a version closes to new builds once it
     # is on the App Store. CI sets the build number on the command line (testflight.sh).
-    MARKETING_VERSION: "1.4"
+    MARKETING_VERSION: "1.5"
     CURRENT_PROJECT_VERSION: "1"
 packages:
   PounceKit:

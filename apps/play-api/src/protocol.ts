@@ -205,6 +205,8 @@ export type ErrorCode =
   | "not_allowed"
   // The table's host blocked this player.
   | "blocked"
+  // Starting or rematching this table requires an active Pounce Pass or trial.
+  | "pass_required"
   | "internal"
   // Lobby and seats.
   | "not_lobby"

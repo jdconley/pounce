@@ -51,8 +51,8 @@ struct DishScreen: View {
                 model.dishFocus = nil
             }
         }
-        .task(id: model.daily.enabled == true) {
-            if model.daily.enabled == true { await model.daily.listen() }
+        .task(id: model.daily.enabled == true && !model.pass.view.isExpired) {
+            if model.daily.enabled == true && !model.pass.view.isExpired { await model.daily.listen() }
         }
         // The server turned the Dish off: back to Home, where it's gone too.
         .onChange(of: model.daily.enabled) { _, on in
@@ -137,12 +137,19 @@ struct DishScreen: View {
         let result = mine?.result
         let best = board?.best(game.id)
         let tint = DailyArt.tint(game)
+        let locked = model.pass.view.isDailyGameLocked(game.id)
         let shape = RoundedRectangle(cornerRadius: 24, style: .continuous)
         return Button {
             Haptics.shared.tick()
             Sound.shared.play(ArtName.Sound.sfxPop)
-            model.tips.used("dish.play")
-            model.playDaily(game.id)
+            if locked {
+                model.presentPassGate {
+                    model.playDaily(game.id)
+                }
+            } else {
+                model.tips.used("dish.play")
+                model.playDaily(game.id)
+            }
         } label: {
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
@@ -160,6 +167,12 @@ struct DishScreen: View {
                         }
                     }
                     Spacer(minLength: 0)
+                    if locked {
+                        Image(systemName: "lock.fill")
+                            .font(.system(size: roomy ? 18 : 15, weight: .black))
+                            .foregroundStyle(Palette.yellow)
+                            .accessibilityHidden(true)
+                    }
                 }
                 Group {
                     if let result {
@@ -168,6 +181,13 @@ struct DishScreen: View {
                             .monospacedDigit()
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                    } else if locked {
+                        Text("Pounce Pass", comment: "Daily Dish: locked puzzle badge")
+                            .font(.system(size: roomy ? 20 : 16, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6)
+                            .background(Capsule().fill(Palette.ink.opacity(0.55)).overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 3)))
                     } else {
                         Text(mine?.playing != nil
                              ? String(localized: "Keep going", comment: "Daily Dish: a puzzle started and not finished")
@@ -211,7 +231,10 @@ struct DishScreen: View {
         .buttonStyle(.plain)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: game.title))
-        .accessibilityValue(result.map(game.spoken) ?? String(localized: "Not played", comment: "VoiceOver: a daily puzzle not played yet"))
+        .accessibilityValue(
+            result.map(game.spoken) ?? (locked
+                ? String(localized: "Needs Pounce Pass", comment: "VoiceOver: a daily puzzle locked behind Pounce Pass")
+                : String(localized: "Not played", comment: "VoiceOver: a daily puzzle not played yet")))
         .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("dish.card.\(game.id)")
     }
@@ -223,6 +246,36 @@ struct DishScreen: View {
             DailyBoardTabs(games: games, tab: $tab, roomy: roomy)
             if let board {
                 DailyBoardRows(board: board, tab: tab, roomy: roomy)
+                if model.pass.view.isExpired {
+                    if model.limits.offersPass && !model.passHeldForApproval {
+                        Button {
+                            Haptics.shared.tick()
+                            model.presentPassGate {
+                                await model.refreshDaily()
+                            }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "lock.fill")
+                                    .font(.system(size: 14, weight: .black))
+                                Text("Unlock the family board", comment: "Daily Dish: unlocks family board with Pounce Pass")
+                                    .font(.system(roomy ? .callout : .footnote, design: .rounded, weight: .black))
+                            }
+                            .foregroundStyle(Palette.ink)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Capsule().fill(Palette.yellow).overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 3)))
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 4)
+                        .accessibilityIdentifier("dish.board.unlock")
+                    } else {
+                        Text("The family board needs Pounce Pass. Ask a grown-up.", comment: "Daily Dish: non-commercial note for kittens")
+                            .font(.system(roomy ? .callout : .footnote, design: .rounded, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.top, 4)
+                    }
+                }
             } else {
                 YarnIndicator().frame(maxWidth: .infinity).padding(.vertical, 20)
             }

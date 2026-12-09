@@ -4,6 +4,7 @@ import { cleanVersion, olderThan, UNIDENTIFIED_VERSION } from "../app/version";
 import { CAP_MS, IDLE_MS, endBody, type LiveState, type LiveTokens } from "../live/live";
 import { collapseId } from "../notify/payload";
 import { noteUpdate, parseSent, updateAlert, updateCollapse, updateDue, type UpdatePush } from "../notify/update";
+import { emptyPass, mergePass, type Entitlement, type StoredPass } from "../pass/rules";
 import { nightBlocked, pushBlocked } from "../players/age";
 import { pushAlert, pushDismiss, pushLive, pushWidget, pushYourTurn } from "../push/apns";
 import { sendWebPush, webMessage, type WebPushSubscription } from "../push/webpush";
@@ -87,6 +88,93 @@ export class DeviceIndex extends DurableObject<Env> {
       sql.exec("INSERT INTO people (person_id, player_id) VALUES (?, ?)", person, player);
     }
     return { tables: listTables(sql).filter((t) => t.status !== "over").map((t) => t.code) };
+  }
+
+  /** Records when this device was minted (called from `POST /v1/devices`). Idempotent. */
+  markCreated(at: number): void {
+    if (this.getMeta("created_at") === null) this.setMeta("created_at", String(at));
+  }
+
+  /**
+   * Stored pass state for this device, plus whether this device existed before `cutoffMs`
+   * (pre-cutoff devices with existing data and no `created_at`, or `created_at < cutoffMs`,
+   * are permanently grandfathered, design §5.4).
+   */
+  passRecord(cutoffMs: number | null): StoredPass {
+    const raw = this.getMeta("pass");
+    let state: StoredPass;
+    try {
+      state = raw ? (JSON.parse(raw) as StoredPass) : emptyPass();
+    } catch {
+      state = emptyPass();
+    }
+    if (!state.grandfathered && cutoffMs !== null) {
+      const createdRaw = this.getMeta("created_at");
+      if (createdRaw !== null) {
+        const created = Number(createdRaw);
+        if (Number.isFinite(created) && created < cutoffMs) {
+          state = { ...state, grandfathered: true };
+          this.setMeta("pass", JSON.stringify(state));
+        }
+      } else if (this.hasPreCutoffActivity()) {
+        state = { ...state, grandfathered: true };
+        this.setMeta("pass", JSON.stringify(state));
+      }
+    }
+    return state;
+  }
+
+  private hasPreCutoffActivity(): boolean {
+    if (
+      this.getMeta("age_band") !== null ||
+      this.getMeta("account") !== null ||
+      this.getMeta("apns_token") !== null ||
+      this.getMeta("web_push") !== null
+    ) {
+      return true;
+    }
+    const { sql } = this.ctx.storage;
+    if (sql.exec("SELECT 1 FROM people LIMIT 1").toArray().length > 0) return true;
+    return listTables(sql).length > 0;
+  }
+
+  /** Merges `patch` into this device's stored pass state and returns the combined record. */
+  updatePass(patch: Partial<StoredPass>, now: number, cutoffMs: number | null): StoredPass {
+    const current = this.passRecord(cutoffMs);
+    const next = mergePass(
+      current,
+      {
+        grandfathered: patch.grandfathered ?? false,
+        trialStartedAt: patch.trialStartedAt ?? null,
+        entitlement: patch.entitlement ?? null,
+      },
+      now,
+    );
+    this.setMeta("pass", JSON.stringify(next));
+    return next;
+  }
+
+  /** Replaces the stored entitlement when an Apple server notification updates the same transaction. */
+  applyEntitlement(entitlement: Entitlement, now: number, cutoffMs: number | null): StoredPass {
+    const current = this.passRecord(cutoffMs);
+    const next = mergePass(current, { grandfathered: false, trialStartedAt: null, entitlement }, now);
+    this.setMeta("pass", JSON.stringify(next));
+    return next;
+  }
+
+  /** Clears a stale family-shared entitlement (when absent from StoreKit `currentEntitlements`) or on `DELETE /v1/me`. */
+  clearEntitlement(onlyFamilyShared: boolean, cutoffMs: number | null): string | null {
+    const current = this.passRecord(cutoffMs);
+    if (!current.entitlement) return null;
+    if (onlyFamilyShared && !current.entitlement.familyShared) return null;
+    const removedTx = current.entitlement.originalTransactionId;
+    const next: StoredPass = {
+      grandfathered: current.grandfathered,
+      trialStartedAt: current.trialStartedAt,
+      entitlement: null,
+    };
+    this.setMeta("pass", JSON.stringify(next));
+    return removedTx;
   }
 
   /** The device owner's age band, from the last profile. */

@@ -4,6 +4,7 @@ import type { DailyRun } from "./daily/run-do";
 import type { Consents } from "./kittens/consents";
 import type { KittenIndex } from "./kittens/kitten-index";
 import type { Links } from "./links/links";
+import type { PassTransactions } from "./pass/pass-tx";
 import type { Identities } from "./players/identities";
 import type { Player } from "./players/player";
 import type { DeviceIndex } from "./room/device-index";
@@ -45,6 +46,8 @@ export interface Env {
   DAILY_RUNS: DurableObjectNamespace<DailyRun>;
   /** The Daily Dish: one instance per TV board token's hash, naming the player whose board it shows. */
   BOARD_TOKENS: DurableObjectNamespace<BoardTokens>;
+  /** Pounce Pass: one instance per Apple `originalTransactionId`, mapping transactions to owning devices/players. */
+  PASS_TX?: DurableObjectNamespace<PassTransactions>;
   /**
    * The owner's key for `GET /v1/admin/reports`. A secret, optional: without it that route is a
    * 404 and reports are read in the Cloudflare dashboard instead.
@@ -185,6 +188,17 @@ export interface Env {
   APNS_HOST: string;
   /** Sign in with Apple's audience: the app's bundle id. */
   SIWA_CLIENT_ID: string;
+  /** Sign in with Apple Services ID for `play.conleychaos.com/play` web sign-in. Empty disables web sign-in. */
+  SIWA_WEB_CLIENT_ID?: string;
+  /**
+   * Pounce Pass (`passOn`): 14-day card-free trial + StoreKit 2 household pass. Off until 1.5 and
+   * its App Store Connect products are ready for review.
+   */
+  PASS?: string;
+  /** ISO-8601 UTC timestamp (`passCutoffMs`): installs before this are grandfathered for life. */
+  PASS_CUTOFF_AT?: string;
+  /** First 1.5 `CFBundleVersion` build string: Production `AppTransaction.originalAppVersion` below this is grandfathered. */
+  PASS_CUTOFF_BUILD?: string;
   /**
    * Sign in with Apple key, PEM PKCS#8 text, and its id. Secrets, optional: without them sign-in
    * still works, but no refresh token is kept, so nothing can be revoked (§13.1).
@@ -241,4 +255,23 @@ export function purrtraitAppLinksOn(env: Pick<Env, "PURRTRAIT_APPLINKS">): boole
 /** Nudges when "on" (see `Env.NUDGE`). The push half also needs `NOTIFY` (`notifyOn`). */
 export function nudgeOn(env: Pick<Env, "NUDGE">): boolean {
   return ["on", "1", "true"].includes((env.NUDGE ?? "").toLowerCase());
+}
+
+/** Pounce Pass when "on" (see `Env.PASS`). */
+export function passOn(env: Pick<Env, "PASS">): boolean {
+  return ["on", "1", "true"].includes((env.PASS ?? "").toLowerCase());
+}
+
+/** Parsed `PASS_CUTOFF_AT` epoch ms, or null when unset/invalid. */
+export function passCutoffMs(env: Pick<Env, "PASS_CUTOFF_AT">): number | null {
+  const raw = env.PASS_CUTOFF_AT?.trim();
+  if (!raw) return null;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/** Web Sign in with Apple Services ID when configured, else null. */
+export function webSiwaClientId(env: Pick<Env, "SIWA_WEB_CLIENT_ID">): string | null {
+  const v = env.SIWA_WEB_CLIENT_ID?.trim();
+  return v ? v : null;
 }

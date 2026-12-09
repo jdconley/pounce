@@ -55,6 +55,9 @@ import Observation
     public private(set) var pendingMove: PendingMove?
     public private(set) var moveCode: MoveCode?
     public private(set) var lastError: ErrorCode?
+    /// Goes up every time the server rejects a room action with `pass_required`, so repeated
+    /// taps on Start or Play again always reopen the pass prompt.
+    public private(set) var passRequiredSerial = 0
     /// Goes up whenever an applied room's round, turn or status differs from the previous one
     /// (see `TurnEpoch`), from snapshots and from the turn and status folded in from events.
     /// 0 before the first snapshot. Pass-and-play (`pass`) and the scene key a reveal on it, so
@@ -727,6 +730,9 @@ import Observation
 
     private func applyError(_ code: ErrorCode) {
         lastError = code
+        if code == .passRequired {
+            passRequiredSerial += 1
+        }
         if code == .roomClosed {
             phase = .closed
             callSocket { await $0.stop() }

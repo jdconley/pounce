@@ -1,5 +1,7 @@
-import { readNotification } from "../consent/appstore";
+import { readAppStoreEvent } from "../apple/jws";
 import { approvedSet, KID, LINK_CODE, normalizePhone, parentState, textable, VERIFY_CODE, type ConsentRecord, type ParentState } from "../consent/rules";
+import { passOn } from "../env";
+import { handlePassNotification } from "../pass/pass";
 import { player, type Result } from "../players/accounts";
 import { PAIR_ID } from "../players/ids";
 import { consentOn } from "../streaks/profile";
@@ -238,13 +240,15 @@ export async function unlinkKitten(env: Env, deviceId: string, parent: string, k
 
 // ---- Public: the App Store ----
 
-/** `POST /v1/appstore/notifications` (D5): a verified `RESCIND_CONSENT` revokes that app transaction's kitten. */
+/** `POST /v1/appstore/notifications`: handles both `RESCIND_CONSENT` (parent consent) and Pounce Pass lifecycle events. */
 export async function appStoreNotification(env: Env, body: unknown, roots: readonly string[], now: number): Promise<Response> {
-  const read = await readNotification(body, env.SIWA_CLIENT_ID, roots, now);
+  const read = await readAppStoreEvent(body, env.SIWA_CLIENT_ID, roots, now);
   if (!read) return new Response(null, { status: 400 });
-  if ("rescind" in read) {
+  if ("rescind" in read && consentOn(env) && kittensBound(env)) {
     const kitten = await index(env).kittenByTransaction(read.rescind);
     if (kitten) await consents(env, kitten).revoke("rescind");
+  } else if ("pass" in read && (passOn(env) || env.PASS_TX)) {
+    await handlePassNotification(env, read.pass, now);
   }
   return new Response(null, { status: 200 });
 }

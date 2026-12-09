@@ -98,6 +98,8 @@ public enum APIError: Error, Equatable {
     case notConfigured, rateLimited, unauthorized, badRequest, notFound
     /// 404 `no_player`: a `/v1/me` route for a person this device hasn't bound to a player yet.
     case noPlayer
+    /// 402 `pass_required`: the 14-day free trial ended and Pounce Pass is needed.
+    case passRequired(trialEndedAt: Double?)
     /// 403: not allowed for this person (a kitten signing in, §14.1).
     case forbidden
     /// 409 with the body's `error` (`already_linked`, `already_signed_in`, ...).
@@ -385,6 +387,8 @@ public actor APIClient {
         case 200..<300: return data
         case 400: throw APIError.badRequest
         case 401: throw APIError.unauthorized
+        case 402 where errorCode(in: data) == "pass_required":
+            throw APIError.passRequired(trialEndedAt: trialEndedAt(in: data))
         case 403: throw APIError.forbidden
         case 404 where noPlayer && errorCode(in: data) == "no_player": throw APIError.noPlayer
         case 404: throw APIError.notFound
@@ -418,6 +422,10 @@ public actor APIClient {
 
     private static func retryAfter(in data: Data) -> Int? {
         (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["retryAfter"] as? Int
+    }
+
+    private static func trialEndedAt(in data: Data) -> Double? {
+        (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["trialEndedAt"] as? Double
     }
 
     private static func errorCode(in data: Data) -> String? {

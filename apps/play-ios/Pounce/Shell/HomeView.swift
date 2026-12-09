@@ -76,7 +76,7 @@ struct HomeView: View {
         .background { background }
         // Tips wait while a sheet or a card covers Home.
         .tipHost(.home, paused: showPeople || showSettings || showArchived || showRules || showPriming || streakSignIn
-            || showSignInPrompt)
+            || showSignInPrompt || model.pass.sheetPresented || model.pass.kittenCardPresented)
         .sheet(isPresented: $showPeople) {
             PeopleSheet()
                 .environment(model)
@@ -499,6 +499,67 @@ struct HomeView: View {
         .accessibilityIdentifier("home.tvCue")
     }
 
+    /// Quiet once-a-day notice during Days 12–14 of the free trial (never shown to kittens or
+    /// minors awaiting significant-change approval).
+    private var showPassTrialNotice: Bool {
+        model.pass.showsHomeTrialNotice(offersPass: model.limits.offersPass, heldForApproval: model.passHeldForApproval)
+    }
+
+    @ViewBuilder private var passTrialNotice: some View {
+        if let days = model.pass.view.trialDaysRemaining(), days > 0 {
+            HStack(spacing: 10) {
+                Text(
+                    days == 1
+                        ? String(localized: "1 day left in your free trial", comment: "Home: quiet late-trial notice")
+                        : String(localized: "\(days) days left in your free trial", comment: "Home: quiet late-trial notice")
+                )
+                .font(.system(roomy ? .callout : .footnote, design: .rounded, weight: .heavy))
+                .foregroundStyle(.white)
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 4)
+                Button {
+                    Haptics.shared.tick()
+                    model.presentPassGate()
+                } label: {
+                    Text("See Pass", comment: "Home: opens Pounce Pass sheet from late-trial notice")
+                        .font(.system(roomy ? .callout : .footnote, design: .rounded, weight: .black))
+                        .foregroundStyle(Palette.ink)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Palette.yellow).overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 2.5)))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("home.trialNotice.seePass")
+                Button {
+                    Haptics.shared.tick()
+                    model.pass.dismissHomeTrialNotice()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .black))
+                        .foregroundStyle(.white.opacity(0.75))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("Dismiss", comment: "Home: dismiss late-trial notice for today"))
+                .accessibilityIdentifier("home.trialNotice.dismiss")
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 10)
+            .padding(.vertical, 8)
+            .background(
+                Capsule().fill(Palette.violet.opacity(0.92))
+                    .overlay(Capsule().strokeBorder(Palette.ink, lineWidth: 3))
+                    .shadow(color: Palette.ink.opacity(0.45), radius: 0, x: 0, y: 3))
+            .compositingGroup()
+            .padding(.horizontal, 16)
+            .frame(maxWidth: roomy ? 680 : .infinity)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("home.trialNotice")
+        }
+    }
+
     /// Why a new game didn't start, over the shelf.
     @ViewBuilder private var createError: some View {
         if let error = model.newGameError {
@@ -706,6 +767,7 @@ struct HomeView: View {
                 // A newer version, or a table waiting behind one (app updates design §4.1, §4.2).
                 HomeUpdates()
                 if model.pendingTV != nil { tvCue.transition(.scale.combined(with: .opacity)) }
+                if showPassTrialNotice { passTrialNotice.transition(.scale(scale: 0.94).combined(with: .opacity)) }
                 if showDish {
                     DishBand()
                         .padding(.horizontal, 16)
@@ -734,6 +796,7 @@ struct HomeView: View {
             VStack(spacing: 24) {
                 HomeUpdates(roomy: true)
                 if model.pendingTV != nil { tvCue.transition(.scale.combined(with: .opacity)) }
+                if showPassTrialNotice { passTrialNotice.transition(.scale(scale: 0.94).combined(with: .opacity)) }
                 if showDish {
                     DishBand(roomy: true)
                         .frame(maxWidth: Roomy.sideBySide(size) && hasTables ? .infinity : min(size.width - 80, 900))

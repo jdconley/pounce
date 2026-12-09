@@ -123,6 +123,8 @@ public struct AgeLimits: Equatable, Sendable {
     public var typedNames: Bool
     /// Links go out through the share sheet.
     public var sharesLinks: Bool
+    /// Pounce Pass purchase UI is offered (teens via Ask to Buy and adults; never kittens or unknown).
+    public var offersPass: Bool
 
     public init(band: AgeBand?) {
         let grownUp = band == .teen || band == .adult
@@ -131,6 +133,7 @@ public struct AgeLimits: Equatable, Sendable {
         turnReminderDefault = band != nil
         typedNames = grownUp
         sharesLinks = grownUp
+        offersPass = grownUp
     }
 
     /// A kitten's name must be one of the generated ones.

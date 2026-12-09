@@ -20,8 +20,8 @@ export async function forgetLinks(env: Env, playerId: string): Promise<void> {
   }
 }
 
-/** `pounce`: a pounce id → its sender. `link`: a Messages link token → its sender and pounce (§12.4). */
-export type LinkKind = "pounce" | "link";
+/** `pounce`: a pounce id → its sender. `link`: a Messages link token → its sender and pounce (§12.4). `siwa`: 60s single-use web SIWA proof handoff. */
+export type LinkKind = "pounce" | "link" | "siwa";
 export type LinkRow = { kind: LinkKind; playerId: string; pounceId: string; expires: number };
 
 /**

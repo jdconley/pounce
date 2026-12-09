@@ -64,7 +64,12 @@ beforeEach(() => {
 
 describe("verifyAppleToken", () => {
   it("accepts a good token and returns its subject", async () => {
-    expect(await verify(await token())).toEqual({ sub: "001234.abcdef.0001", exp: NOW + 600, nonce: await sha256Hex("raw-nonce") });
+    expect(await verify(await token())).toEqual({
+      sub: "001234.abcdef.0001",
+      exp: NOW + 600,
+      nonce: await sha256Hex("raw-nonce"),
+      aud: CLIENT_ID,
+    });
   });
 
   it("fetches Apple's keys once for two verifications", async () => {

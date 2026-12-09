@@ -17,6 +17,7 @@ const NAMES: Record<string, string> = {
   NSPrivacyCollectedDataTypeOtherUserContent: "Other User Content",
   NSPrivacyCollectedDataTypeUserID: "User ID",
   NSPrivacyCollectedDataTypeDeviceID: "Device ID",
+  NSPrivacyCollectedDataTypePurchaseHistory: "Purchase History",
   NSPrivacyCollectedDataTypeProductInteraction: "Product Interaction",
   NSPrivacyCollectedDataTypeOtherUsageData: "Other Usage Data",
   NSPrivacyCollectedDataTypeOtherDataTypes: "Other Data Types",
@@ -47,7 +48,7 @@ describe("privacy label", () => {
     expect(manifest).not.toContain("<key>NSPrivacyCollectedDataTypeTracking</key>\n\t\t\t<true/>");
     const purposes = [...manifest.matchAll(/<string>(NSPrivacyCollectedDataTypePurpose\w+)<\/string>/g)].map((m) => m[1]);
     expect(new Set(purposes)).toEqual(new Set(["NSPrivacyCollectedDataTypePurposeAppFunctionality", "NSPrivacyCollectedDataTypePurposeAnalytics"]));
-    expect(analytics.sort()).toEqual(["Device ID", "Other Data Types", "Other Usage Data", "Product Interaction"]);
+    expect(analytics.sort()).toEqual(["Device ID", "Other Data Types", "Other Usage Data", "Product Interaction", "Purchase History"]);
     for (const name of ticked) {
       const want = ["NSPrivacyCollectedDataTypePurposeAppFunctionality", ...(analytics.includes(name) ? ["NSPrivacyCollectedDataTypePurposeAnalytics"] : [])];
       expect(purposesOf[name], name).toEqual(want);

@@ -314,6 +314,7 @@ final class AccountModel {
     private func afterAccountChange() async {
         await sync()
         await app.refreshTables()
+        await app.refreshPass()
     }
 
     // MARK: sign out and delete (spec §13.1, §14)
@@ -329,6 +330,7 @@ final class AccountModel {
         await uploadProfile()
         await app.refreshTables()
         await app.refreshStreaks()
+        await app.refreshPass()
     }
 
     /// Deletes the account (the device's, or a household person's own), then shows how to stop
@@ -357,6 +359,7 @@ final class AccountModel {
         await uploadProfile()
         await app.refreshTables()
         await app.refreshStreaks()
+        await app.refreshPass()
         return true
     }
 

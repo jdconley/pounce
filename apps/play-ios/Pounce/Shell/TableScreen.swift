@@ -161,6 +161,10 @@ struct TableScreen: View {
             guard was == false, out == true else { return }
             model.goHome()
         }
+        .onChange(of: store.passRequiredSerial) { _, serial in
+            guard serial > 0 else { return }
+            model.presentPassGate()
+        }
     }
 
     /// The Show on TV request for this table, while its lobby or table is up. Read in `body`, so a

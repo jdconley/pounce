@@ -1,0 +1,124 @@
+{
+  "appPolicies" : {
+    "eula" : "",
+    "policies" : [
+      {
+        "locale" : "en_US",
+        "policyText" : "",
+        "policyURL" : "https://play.conleychaos.com/privacy"
+      }
+    ]
+  },
+  "identifier" : "A1B2C3D4-5E6F-4A7B-8C9D-0E1F2A3B4C5D",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "79.99",
+      "familyShareable" : true,
+      "internalID" : "6829560103",
+      "localizations" : [
+        {
+          "description" : "Host all five games, the TV table, and the full Daily Dish forever. Family Sharing included.",
+          "displayName" : "Pounce Pass Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.conleychaos.play.pass.lifetime",
+      "referenceName" : "Pounce Pass Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6829560061",
+    "_developerTeamID" : "B222J9J7B8",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "en_US",
+    "_storefront" : "USA",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "6829560100",
+      "localizations" : [
+        {
+          "customAppName" : "Pounce: Family Games",
+          "description" : "All five games, the TV table, and the full Daily Dish for the whole family.",
+          "displayName" : "Pounce Pass",
+          "locale" : "en_US"
+        }
+      ],
+      "name" : "Pounce Pass",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+            {
+              "eligibility" : [
+                "new",
+                "existing",
+                "expired"
+              ],
+              "internalID" : "6829560201",
+              "isStackable" : false,
+              "paymentMode" : "free",
+              "referenceName" : "Tester Free Year",
+              "subscriptionPeriod" : "P1Y"
+            }
+          ],
+          "displayPrice" : "39.99",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "6829560102",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Host all five games, the TV table, and the full Daily Dish for a year. Family Sharing included.",
+              "displayName" : "Pounce Pass Yearly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.conleychaos.play.pass.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Pounce Pass Yearly",
+          "subscriptionGroupID" : "6829560100",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "3.99",
+          "familyShareable" : true,
+          "groupNumber" : 2,
+          "internalID" : "6829560101",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Host all five games, the TV table, and the full Daily Dish every month. Family Sharing included.",
+              "displayName" : "Pounce Pass Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.conleychaos.play.pass.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pounce Pass Monthly",
+          "subscriptionGroupID" : "6829560100",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

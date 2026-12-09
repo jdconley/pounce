@@ -6,7 +6,7 @@ import { APPLE_ROOTS } from "./consent/appstore";
 import { noticePage } from "./consent/pages";
 import { DISH_APP, dishListed } from "./daily/games";
 import { dailyRoute, who as dailyPlayer } from "./daily/routes";
-import { dailyOn, devSpeed, purrtraitAppLinksOn, tvAppLinksOn, tvOn } from "./env";
+import { dailyOn, devSpeed, passOn, purrtraitAppLinksOn, tvAppLinksOn, tvOn, webSiwaClientId } from "./env";
 import { active, forget, minted, pageView, parseReport, prune, reached, report } from "./funnel/funnel";
 import { DEFAULT_GAME, GAMES_HEADER, gamesFor, gamesOn, gameTitle, isGameId, sameRoomGame, type GameId } from "./games";
 import { asAppSocket, browserAnswer, isBrowserSocket } from "./http/browser-socket";
@@ -14,6 +14,7 @@ import { appSiteAssociation, dailyPage, ogImage, pouncePage, scanPage, sharePage
 import { mediaFile } from "./http/media";
 import { privacyPage } from "./http/privacy";
 import { getRedirect, homePage, llmsTxt, robotsTxt, sitemapXml, supportPage } from "./http/site";
+import { termsPage } from "./http/terms";
 import { isWebPlayerPath, webPlayer } from "./http/web-player";
 import {
   anyConsented,
@@ -32,6 +33,7 @@ import {
 } from "./kittens/kittens";
 import { parseLiveTokens } from "./live/live";
 import { nameAllowed } from "./names/filter";
+import { getPass, requirePassForAction, syncPass } from "./pass/pass";
 import {
   deleteMe,
   devicePlayers,
@@ -47,6 +49,7 @@ import {
 } from "./players/accounts";
 import { PERSON_ID } from "./players/ids";
 import { parseProfile, parseStatePatch } from "./players/parse";
+import { callbackWebSiwa, finishWebSiwa, startWebSiwa } from "./players/web-siwa";
 import { answerPounce, createPounce, linkPounce } from "./pounce/pounces";
 import { MIN_PROTOCOL } from "./protocol";
 import { parseSubscription, webPushOn } from "./push/webpush";
@@ -67,6 +70,7 @@ export { DailyRun } from "./daily/run-do";
 export { Consents } from "./kittens/consents";
 export { KittenIndex } from "./kittens/kitten-index";
 export { Links } from "./links/links";
+export { PassTransactions } from "./pass/pass-tx";
 export { Identities } from "./players/identities";
 export { Player } from "./players/player";
 export { DeviceIndex } from "./room/device-index";
@@ -162,11 +166,13 @@ const clientIp = (request: Request) => request.headers.get("cf-connecting-ip") ?
 
 async function mintDevice(request: Request, env: Env, secret: string, later: Later): Promise<Response> {
   // Counted in a Durable Object, so the limit holds across isolates.
-  if (!(await mayMint(env, clientIp(request), Date.now()))) return json(429, { error: "rate_limited" });
+  const now = Date.now();
+  if (!(await mayMint(env, clientIp(request), now))) return json(429, { error: "rate_limited" });
   const deviceId = base64url(crypto.getRandomValues(new Uint8Array(DEVICE_ID_BYTES)));
-  later(minted(env, deviceId, Date.now(), parseApp(request.headers.get(APP_HEADER))).catch(() => undefined));
+  await env.DEVICES.get(env.DEVICES.idFromName(deviceId)).markCreated(now);
+  later(minted(env, deviceId, now, parseApp(request.headers.get(APP_HEADER))).catch(() => undefined));
   // Now and then, the funnel drops what it keeps no longer (a year), so no schedule is needed.
-  if (Math.random() < PRUNE_CHANCE) later(prune(env, Date.now()).catch(() => undefined));
+  if (Math.random() < PRUNE_CHANCE) later(prune(env, now).catch(() => undefined));
   return json(200, { deviceId, token: await issueDeviceToken(secret, deviceId) });
 }
 
@@ -258,6 +264,11 @@ async function createRoom(request: Request, env: Env, deviceId: string, later: L
   if (screen && (body.screen !== true || !tvOn(env) || "name" in body)) return badRequest();
   // A same-room game's table (Purrtrait) is made only by its TV (design §5.1).
   if (!screen && sameRoomGame(game)) return badRequest();
+  // Phone/web hosting is gated behind Pounce Pass / 14-day trial; TV lobby creation is always free.
+  if (!screen) {
+    const gate = await requirePassForAction(env, deviceId, request.headers.get(APP_HEADER), Date.now(), later);
+    if (!gate.ok) return json(402, { error: "pass_required", trialEndedAt: gate.trialEndedAt });
+  }
   // Optional: without one the room gets its default name.
   const name = "name" in body ? parseRoomName(body.name) : undefined;
   if (name === null) return badRequest();
@@ -352,10 +363,10 @@ async function waitOnScreenLink(request: Request, env: Env, deviceId: string, to
 }
 
 /** `POST /v1/screens/link`: a phone at a table opens it on the TV whose QR it scanned or whose code it typed. */
-async function linkScreen(request: Request, env: Env, deviceId: string): Promise<Response> {
+async function linkScreen(request: Request, env: Env, deviceId: string, later: Later): Promise<Response> {
   const raw = await readObject(request);
   // The Daily Dish's board in place of a table (daily games design §8).
-  if (raw && "board" in raw && dailyOn(env)) return linkBoard(request, env, deviceId, raw);
+  if (raw && "board" in raw && dailyOn(env)) return linkBoard(request, env, deviceId, raw, later);
   const body = parseLinkBody(raw);
   if (!body) return badRequest();
   const now = Date.now();
@@ -389,9 +400,11 @@ async function linkScreen(request: Request, env: Env, deviceId: string): Promise
 }
 
 /** `POST /v1/screens/link?person=` with `board: true`: a phone shows its person's board on the TV. */
-async function linkBoard(request: Request, env: Env, deviceId: string, raw: Record<string, unknown>): Promise<Response> {
+async function linkBoard(request: Request, env: Env, deviceId: string, raw: Record<string, unknown>, later: Later): Promise<Response> {
   const body = parseBoardLinkBody(raw);
   if (!body) return badRequest();
+  const gate = await requirePassForAction(env, deviceId, request.headers.get(APP_HEADER), Date.now(), later);
+  if (!gate.ok) return json(402, { error: "pass_required", trialEndedAt: gate.trialEndedAt });
   const playerId = await dailyPlayer(request, env, deviceId);
   if (typeof playerId !== "string") return playerId;
   const now = Date.now();
@@ -482,10 +495,10 @@ async function me(request: Request, env: Env, deviceId: string): Promise<string 
 }
 
 /** Runs `run` for the request's player. */
-function asMe(run: (request: Request, env: Env, deviceId: string, playerId: string) => Promise<Response>): Route {
-  return async (request, env, deviceId) => {
+function asMe(run: (request: Request, env: Env, deviceId: string, playerId: string, later: Later) => Promise<Response>): Route {
+  return async (request, env, deviceId, later) => {
     const playerId = await me(request, env, deviceId);
-    return typeof playerId === "string" ? run(request, env, deviceId, playerId) : playerId;
+    return typeof playerId === "string" ? run(request, env, deviceId, playerId, later) : playerId;
   };
 }
 
@@ -592,9 +605,19 @@ async function setLiveTokens(request: Request, env: Env, deviceId: string): Prom
 
 const personParam = (request: Request) => new URL(request.url).searchParams.get("person");
 
-const postPounce = asMe(async (request, env, deviceId, me) =>
+const postPounce = asMe(async (request, env, deviceId, me, later) =>
   respond(
-    await createPounce(env, deviceId, me, personParam(request), await readObject(request), Date.now(), new URL(request.url).origin),
+    await createPounce(
+      env,
+      deviceId,
+      me,
+      personParam(request),
+      await readObject(request),
+      Date.now(),
+      new URL(request.url).origin,
+      request.headers.get(APP_HEADER),
+      later,
+    ),
     201,
   ),
 );
@@ -680,12 +703,9 @@ function kittenRoute(method: string, pathname: string): Route | null {
   return null;
 }
 
-/** Parent consent's public routes: the notice and App Store notifications. */
-async function publicConsent(request: Request, env: Env, method: string, pathname: string): Promise<Response | null> {
+/** Parent consent's public route: the notice to parents. */
+async function publicConsent(method: string, pathname: string): Promise<Response | null> {
   if (method === "GET" && pathname === "/privacy/kitten-notice") return noticePage();
-  if (method === "POST" && pathname === "/v1/appstore/notifications") {
-    return appStoreNotification(env, await readObject(request, MAX_NOTIFICATION_BYTES), APPLE_ROOTS, Date.now());
-  }
   return null;
 }
 
@@ -756,6 +776,18 @@ function route(
       respond(await unlinkIdentity(env, id, playerId, mine[1] as string, Date.now(), fetch)),
     );
   }
+  if (method === "GET" && pathname === "/v1/pass") {
+    return async (_r, env, id) => json(200, { ...(await getPass(env, id, Date.now())), webSignIn: Boolean(webSiwaClientId(env)) });
+  }
+  if (method === "POST" && pathname === "/v1/pass/sync") {
+    return async (r, env, id, later) => {
+      const result = await syncPass(env, id, await readObject(r, MAX_NOTIFICATION_BYTES), APPLE_ROOTS, Date.now(), later);
+      return "ok" in result ? json(200, { ...result.ok, webSignIn: Boolean(webSiwaClientId(env)) }) : json(result.status, { error: result.error });
+    };
+  }
+  if (method === "POST" && pathname === "/v1/auth/apple/web/finish") {
+    return async (r, env, id) => respond(await finishWebSiwa(env, id, await readObject(r, MAX_PROOF_BYTES), Date.now(), fetch));
+  }
   if (method === "GET" && pathname === "/v1/devices/me/tables") return listTables;
   const safety = safetyRoute(method, pathname);
   if (safety) return safety;
@@ -803,6 +835,12 @@ async function handle(request: Request, env: Env, ctx?: ExecutionContext): Promi
   if (method === "GET" && pathname === "/og/room.jpg") return ogImage();
   if ((method === "GET" || method === "HEAD") && isWebPlayerPath(pathname)) return (await webPlayer(request, env.ASSETS)) ?? notFound();
   if (method === "GET" && pathname === "/privacy") return privacyPage(consentOn(env), dailyOn(env), easelOn(env));
+  if (method === "GET" && pathname === "/terms") return termsPage();
+  if (method === "GET" && pathname === "/v1/auth/apple/web/start") return startWebSiwa(request, env, Date.now());
+  if (method === "POST" && pathname === "/v1/auth/apple/web/callback") return callbackWebSiwa(request, env, Date.now());
+  if (method === "POST" && pathname === "/v1/appstore/notifications" && (consentOn(env) || passOn(env))) {
+    return appStoreNotification(env, await readObject(request, MAX_NOTIFICATION_BYTES), APPLE_ROOTS, Date.now());
+  }
   // Birdwatch, Toy Tumble and Purrtrait on the site follow GAMES (and TV for Purrtrait): the pages
   // name each only while its tables can be dealt.
   const birdwatch = () => gamesOn(env).includes("birdwatch");
@@ -866,7 +904,7 @@ async function handle(request: Request, env: Env, ctx?: ExecutionContext): Promi
   }
   const consent = consentOn(env);
   if (consent) {
-    const answered = await publicConsent(request, env, method, pathname);
+    const answered = await publicConsent(method, pathname);
     if (answered) return answered;
   }
   if (method === "GET" && pathname === "/v1/admin/reports") {

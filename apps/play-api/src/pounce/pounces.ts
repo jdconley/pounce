@@ -3,6 +3,7 @@ import { LINKS_NAME } from "../links/links";
 import { deliverToPlayer } from "../notify/deliver";
 import { gate } from "../notify/policy";
 import { answeredPush, pouncePush, streakBlock } from "../notify/pushes";
+import { requirePassForAction, type Later } from "../pass/pass";
 import { devicePlayers, player, type Result } from "../players/accounts";
 import { base64url } from "../players/ids";
 import { newRoomCode } from "../room/codes";
@@ -50,9 +51,17 @@ export async function createPounce(
   body: unknown,
   now: number,
   origin: string,
+  appHeader?: string | null,
+  later: Later = () => undefined,
 ): Promise<Result<{ id: string; link?: string }>> {
   const parsed = parsePounce(body);
   if (!parsed) return fail(400, "bad_request");
+  // Starting a brand-new game via Pounce / Home Invite (`target: "new" | "pick"`) is gated behind
+  // Pounce Pass / 14-day trial; nudging an existing shared table stays free forever (design §5.3).
+  if (typeof parsed.target === "string") {
+    const gatePass = await requirePassForAction(env, deviceId, appHeader, now, later);
+    if (!gatePass.ok) return fail(402, "pass_required", { trialEndedAt: gatePass.trialEndedAt });
+  }
   const self = player(env, me);
   const profile = await self.pushProfile();
   const fromPerson = await personOn(env, deviceId, me, named);

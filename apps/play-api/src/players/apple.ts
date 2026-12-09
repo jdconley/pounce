@@ -74,8 +74,8 @@ async function appleKey(kid: string, fetcher: typeof fetch, nowSec: number): Pro
  */
 export async function verifyAppleToken(
   token: string,
-  opts: { clientId: string; nonce: string; nowSec: number; fetcher: typeof fetch },
-): Promise<{ sub: string; exp: number; nonce: string } | null> {
+  opts: { clientId: string | readonly string[]; nonce: string; nowSec: number; fetcher: typeof fetch },
+): Promise<{ sub: string; aud: string; exp: number; nonce: string } | null> {
   try {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
@@ -88,12 +88,13 @@ export async function verifyAppleToken(
     if (!ok) return null;
     const claims = decodeJson(p) as Obj;
     const { iss, aud, exp, iat, sub, nonce } = claims;
-    if (iss !== APPLE || aud !== opts.clientId) return null;
+    const allowed = Array.isArray(opts.clientId) ? opts.clientId : [opts.clientId];
+    if (iss !== APPLE || typeof aud !== "string" || !allowed.includes(aud)) return null;
     if (typeof exp !== "number" || exp <= opts.nowSec) return null;
     if (typeof iat !== "number" || iat > opts.nowSec + CLOCK_SKEW_SEC) return null;
     if (typeof sub !== "string" || sub.length === 0) return null;
     if (typeof nonce !== "string" || nonce !== (await sha256Hex(opts.nonce))) return null;
-    return { sub, exp, nonce };
+    return { sub, aud, exp, nonce };
   } catch {
     return null;
   }
@@ -121,28 +122,60 @@ export async function appleClientSecret(
   return `${input}.${base64url(new Uint8Array(signature))}`;
 }
 
-async function postForm(env: Env, path: string, fields: Record<string, string>, fetcher: typeof fetch, nowSec: number) {
-  const secret = await appleClientSecret(env.SIWA_KEY_P8 as string, env.SIWA_KEY_ID as string, env.APNS_TEAM_ID, env.SIWA_CLIENT_ID, nowSec);
+async function postForm(
+  env: Env,
+  path: string,
+  fields: Record<string, string>,
+  fetcher: typeof fetch,
+  nowSec: number,
+  clientId?: string,
+) {
+  const cid = clientId ?? env.SIWA_CLIENT_ID;
+  const secret = await appleClientSecret(env.SIWA_KEY_P8 as string, env.SIWA_KEY_ID as string, env.APNS_TEAM_ID, cid, nowSec);
   return fetcher(`${APPLE}${path}`, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: env.SIWA_CLIENT_ID, client_secret: secret, ...fields }).toString(),
+    body: new URLSearchParams({ client_id: cid, client_secret: secret, ...fields }).toString(),
   });
 }
 
 const hasKey = (env: Env) => Boolean(env.SIWA_KEY_P8 && env.SIWA_KEY_ID);
 
+/** Packs a web-issued refresh token with its Services ID; iOS tokens stay plain strings for backwards compatibility. */
+export function packAppleSecret(refreshToken: string, clientId: string, iosClientId: string): string {
+  return clientId === iosClientId ? refreshToken : JSON.stringify({ t: refreshToken, c: clientId });
+}
+
+function unpackAppleSecret(stored: string, iosClientId: string): { token: string; clientId: string } {
+  if (stored.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(stored) as { t?: unknown; c?: unknown };
+      if (typeof parsed.t === "string" && typeof parsed.c === "string") return { token: parsed.t, clientId: parsed.c };
+    } catch {
+      // fall through to plain string
+    }
+  }
+  return { token: stored, clientId: iosClientId };
+}
+
 /** The refresh token for a sign-in's authorization code, kept only to revoke it. Null without the key. */
-export async function exchangeAppleCode(env: Env, code: string, fetcher: typeof fetch, nowSec: number): Promise<string | null> {
+export async function exchangeAppleCode(
+  env: Env,
+  code: string,
+  fetcher: typeof fetch,
+  nowSec: number,
+  clientId?: string,
+): Promise<string | null> {
   if (!hasKey(env)) return null;
+  const cid = clientId ?? env.SIWA_CLIENT_ID;
   try {
-    const response = await postForm(env, "/auth/token", { grant_type: "authorization_code", code }, fetcher, nowSec);
+    const response = await postForm(env, "/auth/token", { grant_type: "authorization_code", code }, fetcher, nowSec, cid);
     if (!response.ok) {
       console.error("siwa_exchange_failed", response.status);
       return null;
     }
     const body = (await response.json()) as { refresh_token?: unknown };
-    return typeof body.refresh_token === "string" ? body.refresh_token : null;
+    return typeof body.refresh_token === "string" ? packAppleSecret(body.refresh_token, cid, env.SIWA_CLIENT_ID) : null;
   } catch {
     console.error("siwa_exchange_failed", "network_error");
     return null;
@@ -150,10 +183,11 @@ export async function exchangeAppleCode(env: Env, code: string, fetcher: typeof 
 }
 
 /** Best effort: Apple's revoke, on unlink and account deletion. Does nothing without the key. */
-export async function revokeAppleToken(env: Env, refreshToken: string, fetcher: typeof fetch, nowSec: number): Promise<void> {
+export async function revokeAppleToken(env: Env, storedSecret: string, fetcher: typeof fetch, nowSec: number): Promise<void> {
   if (!hasKey(env)) return;
+  const { token, clientId } = unpackAppleSecret(storedSecret, env.SIWA_CLIENT_ID);
   try {
-    const response = await postForm(env, "/auth/revoke", { token: refreshToken, token_type_hint: "refresh_token" }, fetcher, nowSec);
+    const response = await postForm(env, "/auth/revoke", { token, token_type_hint: "refresh_token" }, fetcher, nowSec, clientId);
     if (!response.ok) console.error("siwa_revoke_failed", response.status);
   } catch {
     console.error("siwa_revoke_failed", "network_error");

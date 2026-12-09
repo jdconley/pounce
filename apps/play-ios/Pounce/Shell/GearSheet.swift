@@ -1,4 +1,5 @@
 import PounceKit
+import StoreKit
 import SwiftUI
 
 /// Settings, from Home's gear (spec §10.5, §12.6). One list in groups, the everyday switches
@@ -16,7 +17,7 @@ struct GearSheet: View {
     let onRules: () -> Void
 
     enum Page: Hashable {
-        case main, account, quietHours, reminderTimes
+        case main, account, pass, quietHours, reminderTimes
     }
 
     @State private var page: Page = .main
@@ -24,6 +25,7 @@ struct GearSheet: View {
     /// Show tips again was just tapped: the row says Done for a moment.
     @State private var tipsReset = false
     @State private var showingKittens = false
+    @State private var showOfferCode = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,6 +40,9 @@ struct GearSheet: View {
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 case .account:
                     scroll { account }
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                case .pass:
+                    scroll { passPage }
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 case .quietHours:
                     scroll { quietHours(model.notifySettings) }
@@ -73,6 +78,9 @@ struct GearSheet: View {
         .tipHost(.gear, paused: confirmingDelete || showingKittens || page != .main)
         .accountOverlays()
         .sheet(isPresented: $showingKittens) { KittensSheet() }
+        .offerCodeRedemption(isPresented: $showOfferCode) { _ in
+            Task { await model.pass.refreshAfterOfferCode() }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("sheet-gear")
     }
@@ -81,6 +89,7 @@ struct GearSheet: View {
         switch page {
         case .main: String(localized: "Settings", comment: "Settings sheet: title")
         case .account: String(localized: "Account", comment: "Settings: the account page's title")
+        case .pass: String(localized: "Pounce Pass", comment: "Settings: the Pounce Pass page's title")
         case .quietHours: String(localized: "Quiet hours", comment: "Settings: the quiet hours page's title")
         case .reminderTimes: String(localized: "Reminder times", comment: "Settings: the reminder times page's title")
         }
@@ -272,6 +281,14 @@ struct GearSheet: View {
                 openURL(model.config.endpoint("/privacy"))
             }
             .accessibilityIdentifier("gear.privacy")
+            SettingsRow(
+                .symbol("doc.text.fill"), color: Palette.violet,
+                title: Text("Terms", comment: "Settings: open the terms of use page"),
+                end: .external
+            ) {
+                openURL(model.config.endpoint("/terms"))
+            }
+            .accessibilityIdentifier("gear.terms")
         }
     }
 
@@ -293,6 +310,16 @@ struct GearSheet: View {
                 page = .account
             }
             .accessibilityIdentifier("settings.page.account")
+            if model.limits.offersPass && model.pass.view.enabled && !model.passHeldForApproval {
+                SettingsRow(
+                    .symbol("ticket.fill"), color: Palette.orange,
+                    title: Text("Pounce Pass", comment: "Settings: opens the Pounce Pass page"),
+                    detail: Text(verbatim: model.pass.view.statusSummary())
+                ) {
+                    page = .pass
+                }
+                .accessibilityIdentifier("settings.page.pass")
+            }
             // A wrong age put right by Apple's answer (launch review).
             if AgeCorrection.offered(model.ageRecord) {
                 AgeCorrectionRow()
@@ -302,6 +329,70 @@ struct GearSheet: View {
     }
 
     // MARK: pages
+
+    private var passPage: some View {
+        let view = model.pass.view
+        return VStack(alignment: .leading, spacing: 22) {
+            SettingsGroup(title: Text("Status", comment: "Settings Pass page: status group")) {
+                SettingsRow(
+                    .symbol("ticket.fill"), color: Palette.orange,
+                    title: Text(verbatim: view.statusSummary()),
+                    detail: view.status == .grace
+                        ? Text("Update payment in Apple Settings", comment: "Settings Pass page: grace notice")
+                        : view.familyShared
+                            ? Text("Shared through Apple Family Sharing", comment: "Settings Pass page: family sharing detail")
+                            : nil,
+                    end: .action
+                ) {}
+            }
+            if let error = model.pass.errorMessage {
+                Text(verbatim: error)
+                    .font(.system(.footnote, design: .rounded, weight: .bold))
+                    .foregroundStyle(Palette.yellow)
+                    .padding(.horizontal, 6)
+            }
+            SettingsGroup(title: Text("Manage", comment: "Settings Pass page: actions group")) {
+                if view.plan != .lifetime && !view.grandfathered {
+                    SettingsRow(
+                        .symbol("sparkles"), color: Palette.orange,
+                        title: view.hasPass
+                            ? Text("Upgrade to Lifetime", comment: "Settings Pass page: upgrade to lifetime")
+                            : Text("Get Pounce Pass", comment: "Settings Pass page: get pass")
+                    ) {
+                        dismiss()
+                        model.presentPassGate()
+                    }
+                    .accessibilityIdentifier("pass.settings.buy")
+                }
+                if view.status == .active || view.status == .grace, view.plan == .monthly || view.plan == .yearly {
+                    SettingsRow(
+                        .symbol("gearshape.fill"), color: Palette.teal,
+                        title: Text("Manage subscription", comment: "Settings Pass page: open Apple subscription sheet"),
+                        end: .action
+                    ) {
+                        Task { await model.pass.manageSubscriptions() }
+                    }
+                    .accessibilityIdentifier("pass.settings.manage")
+                }
+                SettingsRow(
+                    .symbol("arrow.clockwise"), color: Palette.sky,
+                    title: Text("Restore purchases", comment: "Settings Pass page: restore purchases"),
+                    end: .action
+                ) {
+                    Task { await model.pass.restore() }
+                }
+                .accessibilityIdentifier("pass.settings.restore")
+                SettingsRow(
+                    .symbol("giftcard.fill"), color: Palette.violet,
+                    title: Text("Redeem code", comment: "Settings Pass page: redeem Apple offer code"),
+                    end: .action
+                ) {
+                    showOfferCode = true
+                }
+                .accessibilityIdentifier("pass.settings.redeem")
+            }
+        }
+    }
 
     /// Signed in: your cat with a check, the linked providers, sign out, delete. Otherwise the
     /// sign-in offer and delete (deleting isn't only for accounts, guideline 5.1.1(v): a guest or

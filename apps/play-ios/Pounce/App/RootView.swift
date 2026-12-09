@@ -66,6 +66,21 @@ struct RootView: View {
         .sheet(item: Binding(get: { model.kittensPanel }, set: { model.kittensPanel = $0 })) { request in
             KittensSheet(focus: request.focus)
         }
+        // Pounce Pass purchase sheet (teens via Ask to Buy and adults; never kittens).
+        .sheet(isPresented: Binding(get: { model.pass.sheetPresented }, set: { if !$0 { model.pass.dismissSheet() } })) {
+            PassSheet()
+                .environment(model)
+                .presentationDetents([.large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Palette.night)
+        }
+        .overlay {
+            if model.pass.kittenCardPresented {
+                KittenPassCard { model.pass.kittenCardPresented = false }
+                    .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.25).paced, value: model.pass.kittenCardPresented)
         .animation(reduceMotion ? .easeInOut(duration: 0.2).paced : .spring(duration: 0.45, bounce: 0.3).paced, value: model.route)
         .onChange(of: scenePhase) { _, phase in model.scenePhaseChanged(phase) }
         .onAppear { Pace.applyToWindows() }

@@ -8,11 +8,12 @@ import { currentRoute, navigate, onRoute, type Route } from "./lib/router";
 import { keepTvSettings, onSettings, setSettings, settings } from "./lib/settings";
 import { api, ApiError } from "./net/api";
 import { installState, promptInstall, useInstall } from "./pwa";
-import { app, deleteMyData, finishAge, noteSource, reach, rememberTable, setOwner, syncProfile, useApp } from "./store/app";
+import { app, deleteMyData, finishAge, finishWebSignIn, noteSource, openPassPrompt, reach, rememberTable, setOwner, signOutWeb, syncProfile, useApp } from "./store/app";
 import { peekInvite as peek } from "./store/peek";
 import { Button, Cat, Icon, Sheet } from "./ui/common";
 import { AgeScreen, NameScreen, type InviteBanner } from "./ui/firstrun";
 import { Home, JoinScreen } from "./ui/home";
+import { passStatusText, WebPassSheet } from "./ui/pass-sheet";
 import { TvLinkPage } from "./ui/tv-link";
 
 import type { GameId } from "./lib/catalog";
@@ -100,7 +101,7 @@ export function App() {
 
 function PlayerApp(props: { route: Route }) {
   const { route } = props;
-  const { people } = useApp();
+  const { people, passSheetOpen } = useApp();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [invite, setInvite] = useState<InviteBanner | null>(null);
   const [toast, setToast] = useState<{ words: string; good: boolean; top: boolean } | null>(null);
@@ -136,6 +137,27 @@ function PlayerApp(props: { route: Route }) {
     if (route.kind === "easel" && people.owner) openTable(route.code, "guest", true, route.near);
   }, [route, people.owner]);
 
+  // Web Sign in with Apple callback returns `#siwa=<token>` (or `#siwa_error=...`).
+  useEffect(() => {
+    if (!people.owner || !location.hash) return;
+    const hash = location.hash.slice(1);
+    const params = new URLSearchParams(hash);
+    const token = params.get("siwa");
+    const err = params.get("siwa_error");
+    if (!token && !err) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    if (err) {
+      if (err !== "cancelled") say("Sign in didn't finish. Try again.");
+      return;
+    }
+    if (token) {
+      void finishWebSignIn(token).then((ok) => {
+        if (ok) cheer("Signed in");
+        else say("Couldn't sign in. Try again.");
+      });
+    }
+  }, [Boolean(people.owner)]);
+
   const say = (words: string) => setToast({ words, good: false, top: false });
   /** Something that worked ("On the TV"): under the header, not in the refusal's red. */
   const cheer = (words: string) => setToast({ words, good: true, top: true });
@@ -151,7 +173,11 @@ function PlayerApp(props: { route: Route }) {
       rememberTable({ code, game, at: Date.now() });
       openTable(code, practice ? "practice" : "host");
     } catch (error) {
-      say(error instanceof ApiError && error.status === 0 ? "You're offline." : "Couldn't make a table. Try again.");
+      if (error instanceof ApiError && (error.status === 402 || error.code === "pass_required")) {
+        openPassPrompt();
+      } else {
+        say(error instanceof ApiError && error.status === 0 ? "You're offline." : "Couldn't make a table. Try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -202,6 +228,7 @@ function PlayerApp(props: { route: Route }) {
     <>
       {screen}
       {settingsOpen ? <SettingsSheet onClose={() => setSettingsOpen(false)} /> : null}
+      {passSheetOpen ? <WebPassSheet /> : null}
       {toast ? (
         <div class={`banner toast ${toast.good ? "good" : ""} ${toast.top ? "top" : ""}`} role={toast.good ? "status" : "alert"} key={toast.words} onAnimationEnd={() => setToast(null)}>
           {toast.good ? <Icon name="icon-check" size={26} /> : null}
@@ -267,7 +294,7 @@ function PounceScreen(props: { token: string }) {
 }
 
 function SettingsSheet(props: { onClose: () => void }) {
-  const { people } = useApp();
+  const { people, pass, signedIn } = useApp();
   const [s, setS] = useState(settings());
   const [editing, setEditing] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -357,6 +384,31 @@ function SettingsSheet(props: { onClose: () => void }) {
             <span class="grow">Get the iPhone app</span>
           </a>
         ) : null}
+        {people.band !== "kitten" && pass?.enabled ? (
+          <button type="button" class="row" onClick={() => { props.onClose(); openPassPrompt(); }}>
+            <Icon name="icon-trophy" size={32} />
+            <span class="grow">Pounce Pass</span>
+            <span class="edit">{passStatusText(pass)}</span>
+          </button>
+        ) : null}
+        {people.band !== "kitten" && (signedIn || pass?.webSignIn) ? (
+          signedIn ? (
+            <button type="button" class="row" onClick={() => void signOutWeb()}>
+              <Icon name="icon-padlock" size={32} />
+              <span class="grow">Signed in with Apple</span>
+              <span class="edit">Sign out</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              class="row"
+              onClick={() => location.assign(`/v1/auth/apple/web/start?return=${encodeURIComponent(location.pathname)}`)}
+            >
+              <Icon name="icon-padlock" size={32} />
+              <span class="grow">Sign in with Apple</span>
+            </button>
+          )
+        ) : null}
         <a class="row" href="/support" target="_blank" rel="noopener">
           <Icon name="icon-play" size={32} />
           <span class="grow">How to play</span>
@@ -364,6 +416,10 @@ function SettingsSheet(props: { onClose: () => void }) {
         <a class="row" href="/privacy" target="_blank" rel="noopener">
           <Icon name="icon-padlock" size={32} />
           <span class="grow">Privacy</span>
+        </a>
+        <a class="row" href="/terms" target="_blank" rel="noopener">
+          <Icon name="icon-padlock" size={32} />
+          <span class="grow">Terms</span>
         </a>
         <button type="button" class="row" onClick={() => setConfirm(true)}>
           <Icon name="icon-trash" size={32} />

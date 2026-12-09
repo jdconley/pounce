@@ -43,6 +43,19 @@ export type TableEntry = {
 
 export type FunnelReport = { reached: Record<string, number>; source?: string; locale?: string };
 
+export type PassState = {
+  enabled: boolean;
+  status: "grandfathered" | "active" | "grace" | "trial" | "not_started" | "expired";
+  plan: "monthly" | "yearly" | "lifetime" | null;
+  grandfathered: boolean;
+  familyShared: boolean;
+  trialStartedAt: number | null;
+  trialEndsAt: number | null;
+  expiresAt: number | null;
+  autoRenew: boolean | null;
+  webSignIn?: boolean;
+};
+
 export class Api {
   private cached: Credential | null = null;
   private minting: Promise<Credential> | null = null;
@@ -227,6 +240,23 @@ export class Api {
     });
     const body = (await res.json()) as { code?: string };
     return body.code ?? null;
+  }
+
+  /** Pounce Pass state for this browser (merged with its signed-in account, if any). */
+  async pass(): Promise<PassState> {
+    const res = await this.call("GET", "/v1/pass");
+    return (await res.json()) as PassState;
+  }
+
+  /** Completes a Web Sign in with Apple handoff token on this device. */
+  async finishWebSiwa(person: { id: string; key: string }, token: string): Promise<{ playerId: string; profile: { name: string; cat: number } }> {
+    const res = await this.call("POST", "/v1/auth/apple/web/finish", { person, token });
+    return (await res.json()) as { playerId: string; profile: { name: string; cat: number } };
+  }
+
+  /** Signs this browser out of its account (keeps the account's data on the server). */
+  async signOut(): Promise<void> {
+    await this.call("POST", "/v1/me/signout");
   }
 }
 

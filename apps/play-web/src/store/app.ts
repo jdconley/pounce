@@ -5,7 +5,7 @@
 import { useEffect, useState } from "preact/hooks";
 
 import { store } from "../lib/env";
-import { api } from "../net/api";
+import { api, type PassState } from "../net/api";
 
 import { addOther, everyone, loadPeople, makePerson, profileBody, savePeople, type AgeBand, type LocalPerson, type People } from "./identity";
 
@@ -15,15 +15,25 @@ export type AppState = {
   players: Record<string, string>;
   /** Where this device first came from, for the funnel (`source`). */
   source: "organic" | "join_link" | "pounce_link" | "paste" | null;
+  /** Latest server-verified Pounce Pass state (null until fetched). */
+  pass: PassState | null;
+  /** True when this browser signed in with Apple. */
+  signedIn: boolean;
+  /** True while the Pounce Pass prompt sheet is open. */
+  passSheetOpen: boolean;
 };
 
 const FUNNEL_KEY = "pounce.funnel";
 const SOURCE_KEY = "pounce.source";
+const SIGNED_IN_KEY = "pounce.signedIn";
 
 let state: AppState = {
   people: loadPeople(),
   players: {},
   source: (store.get(SOURCE_KEY) as AppState["source"]) ?? null,
+  pass: null,
+  signedIn: store.get(SIGNED_IN_KEY) === "1",
+  passSheetOpen: false,
 };
 const listeners = new Set<() => void>();
 
@@ -91,11 +101,56 @@ export function syncProfile(): Promise<void> {
     try {
       const answer = await api.uploadProfile(profileBody(state.people));
       set({ players: answer.players });
+      void refreshPass();
     } catch {
       // Offline or refused: the next launch tries again.
     }
   })();
   return syncing;
+}
+
+export async function refreshPass(): Promise<void> {
+  try {
+    const pass = await api.pass();
+    set({ pass });
+  } catch {
+    // Offline or older dev server.
+  }
+}
+
+export function openPassPrompt(): void {
+  set({ passSheetOpen: true });
+}
+
+export function closePassPrompt(): void {
+  set({ passSheetOpen: false });
+}
+
+export async function finishWebSignIn(token: string): Promise<boolean> {
+  const owner = state.people.owner;
+  if (!owner || state.people.band === "kitten") return false;
+  await syncProfile();
+  try {
+    await api.finishWebSiwa({ id: owner.id, key: owner.key }, token);
+    store.set(SIGNED_IN_KEY, "1");
+    set({ signedIn: true, passSheetOpen: false });
+    await refreshPass();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function signOutWeb(): Promise<boolean> {
+  try {
+    await api.signOut();
+    store.remove(SIGNED_IN_KEY);
+    set({ signedIn: false });
+    await refreshPass();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Funnel steps (first-run funnel design, Part 3): kept here with when they happened, and sent
@@ -149,7 +204,7 @@ export async function deleteMyData(): Promise<boolean> {
   } catch {
     return false;
   }
-  for (const key of ["pounce.device", "pounce.people", "pounce.settings", "pounce.tips", "pounce.tables", FUNNEL_KEY, SOURCE_KEY, "pounce.finished"]) store.remove(key);
+  for (const key of ["pounce.device", "pounce.people", "pounce.settings", "pounce.tips", "pounce.tables", FUNNEL_KEY, SOURCE_KEY, SIGNED_IN_KEY, "pounce.finished"]) store.remove(key);
   return true;
 }
 
