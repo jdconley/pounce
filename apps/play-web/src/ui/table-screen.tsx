@@ -12,7 +12,7 @@ import { navigate } from "../lib/router";
 import { play } from "../lib/sound";
 import { api } from "../net/api";
 import { noteGameFinished, reloadForUpdate, setSafeToReload } from "../pwa";
-import { addPerson, forgetTable, rememberTable, useApp } from "../store/app";
+import { addPerson, forgetTable, openPassPrompt, rememberTable, useApp } from "../store/app";
 import { autoClaimSeat, firstTableMessages, mySeats, practiceMessages } from "../store/lobby";
 import { RoomStore, type RoomState } from "../store/room";
 import { carryView, setView, showController, showSwitch, viewAfterLayDown, viewOf, type View } from "../store/views";
@@ -113,6 +113,7 @@ export function TableScreen(props: { code: string; intent: TableIntent; say?: (w
   // A refused claim (someone took the seat first): try once more on the next snapshot.
   useEffect(() => {
     if (state.error?.code === "seat_taken" && mySeats(state.truth ?? ({ seats: [] } as unknown as RoomView)).length === 0) seatedOnce.current = false;
+    if (state.error?.code === "pass_required") openPassPrompt();
   }, [state.error?.n]);
 
   useEffect(() => {

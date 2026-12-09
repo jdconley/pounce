@@ -10,8 +10,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { buzz } from "../lib/haptics";
 import { navigate } from "../lib/router";
 import { play } from "../lib/sound";
-import { api } from "../net/api";
-import { useApp } from "../store/app";
+import { api, ApiError } from "../net/api";
+import { openPassPrompt, useApp } from "../store/app";
 import { Button, IconButton, Sheet } from "../ui/common";
 import { TvIcon } from "../ui/show-on-tv";
 
@@ -140,9 +140,13 @@ export function PuzzleHost(props: { game: DailyGameId; say: (words: string) => v
         setResult(r.result);
         setLate(!r.result && r.start.closesAt - r.serverNow() < 15 * 60_000);
       })
-      .catch(() => {
+      .catch((error: unknown) => {
         if (!live) return;
-        props.say("Couldn't reach Pounce.");
+        if (error instanceof ApiError && (error.status === 402 || error.code === "pass_required")) {
+          openPassPrompt();
+        } else {
+          props.say("Couldn't reach Pounce.");
+        }
         navigate({ kind: "dish" }, true);
       });
     return () => {
