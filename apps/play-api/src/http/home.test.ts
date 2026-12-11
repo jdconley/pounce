@@ -142,7 +142,7 @@ describe("homePage", () => {
     expect(page).not.toContain("beta");
     expect(page).not.toContain('class="soon"');
     expect(ld(page)).toMatchObject({ installUrl: APP_STORE, offers: { "@type": "Offer", price: "0", priceCurrency: "USD" } });
-    expect(page.split("Join an invited table for free. New browser players get 14 days to host family games.")).toHaveLength(3);
+    expect(page.split("Join an invited table for free. Host free for 14 days, then choose a Pounce Pass in the iPhone or iPad app.")).toHaveLength(3);
     expect(page).not.toContain("Free, for iPhone and iPad.");
   });
 
