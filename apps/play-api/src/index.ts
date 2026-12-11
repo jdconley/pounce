@@ -134,7 +134,7 @@ const badRequest = () => json(400, { error: "bad_request" });
 const unauthorized = () => json(401, { error: "unauthorized" });
 const notConfigured = () => json(503, { error: "not_configured" });
 /** Where the landing page, `/get` and the invite pages send people without the app. */
-const install = (env: Env) => ({ appStoreUrl: env.APP_STORE_URL, testflightUrl: env.TESTFLIGHT_URL });
+const install = (env: Env) => ({ appStoreUrl: env.APP_STORE_URL, testflightUrl: env.TESTFLIGHT_URL, storeVersion: env.APP_LATEST });
 
 function base64url(bytes: Uint8Array): string {
   let bin = "";
