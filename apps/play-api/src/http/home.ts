@@ -77,11 +77,11 @@ const TV = "/play/tv";
 const DISH = "/play/daily";
 
 /** How the page offers the app: the App Store, else the TestFlight beta, else "coming soon". */
-export type InstallState = { kind: "store"; url: string } | { kind: "beta"; url: string } | { kind: "soon" };
+export type InstallState = { kind: "store"; url: string; storeVersion?: string | null } | { kind: "beta"; url: string } | { kind: "soon" };
 
 export function installState(install: Install): InstallState {
   const store = https(install.appStoreUrl);
-  if (store) return { kind: "store", url: store };
+  if (store) return { kind: "store", url: store, storeVersion: install.storeVersion };
   const beta = https(install.testflightUrl);
   return beta ? { kind: "beta", url: beta } : { kind: "soon" };
 }
@@ -133,7 +133,7 @@ function installBlock(state: InstallState): string {
 ${BROWSER}
 ${qr("Play here in your browser, or scan this with your iPhone to get the app.")}
 </div>
-<p class="fine">Join an invited table for free. New browser players get 14 days to host family games.</p>`;
+<p class="fine">Join an invited table for free. Host free for 14 days, then choose a Pounce Pass in the iPhone or iPad app.</p>`;
   }
   if (state.kind === "beta") {
     return `<div class="get">
@@ -293,7 +293,7 @@ function head(state: InstallState, origin: string, daily: boolean, birdwatch: bo
         operatingSystem: "iOS, iPadOS, tvOS",
         author,
         // The store link, and the price that goes with it, only once the app can be downloaded there.
-        ...(state.kind === "store" ? { installUrl: state.url, offers: free } : {}),
+        ...(state.kind === "store" ? { installUrl: state.url, offers: free, softwareVersion: state.storeVersion ?? undefined } : {}),
       },
       {
         "@type": "WebApplication",

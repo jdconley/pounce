@@ -119,13 +119,13 @@
     // It tells apps a version exists, so it must never be ahead of the App Store: bump it only
     // after Apple's own lookup (https://itunes.apple.com/lookup?id=6829560061) shows the new
     // version, in the release-live pass that updates the sites, never in the release PR.
-    "APP_LATEST": "1.4",
+    "APP_LATEST": "1.5",
     // Web Sign in with Apple shares a player’s pass between the app and the browser.
     "SIWA_WEB_CLIENT_ID": "com.conleychaos.play.web",
     // Pounce Pass (docs/superpowers/specs/2026-12-07-pounce-pass-design.md): 14-day card-free trial
-    // + StoreKit 2 household pass. Advance the date to the public iOS release time when 1.5 goes live.
+    // + StoreKit 2 household pass. Apple’s public iOS 1.5 release time and build.
     "PASS": "on",
-    "PASS_CUTOFF_AT": "2026-12-09T19:36:42Z",
+    "PASS_CUTOFF_AT": "2026-12-11T03:06:42Z",
     "PASS_CUTOFF_BUILD": "202612090923"
   },
   // The first-run funnel (src/funnel, docs/funnel.md): anonymous devices and when each first
