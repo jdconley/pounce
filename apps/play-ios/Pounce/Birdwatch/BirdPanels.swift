@@ -2,8 +2,8 @@ import PounceKit
 import SwiftUI
 
 /// Bidding (design §5.3): one big number on the cat's sign, "+5" (hold it to raise faster), Bid and
-/// Pass. The number starts at the least bid the server allows and never passes the most; a tap on
-/// it goes back to the least.
+/// Pass, and Moon where the rules shoot the moon (Friesen: bid the most at once). The number starts
+/// at the least bid the server allows and never passes the most; a tap on it goes back to the least.
 struct BirdBidPanel: View {
     let range: BirdBidRange
     let onBid: (Int) -> Void
@@ -14,56 +14,87 @@ struct BirdBidPanel: View {
     @Environment(\.dynamicTypeSize) private var type
 
     private var shown: Int { min(max(amount ?? range.min, range.min), range.max) }
+    /// Bid and Pass, and Moon when it's offered: three fit the smallest phone's sill.
+    private var sendWidth: CGFloat { range.offersMoon ? 96 : 102 }
 
     var body: some View {
-        VStack(spacing: 10) {
+        // Two rows where the sill has the height (a phone); one row where it doesn't (an iPad on
+        // its side, whose sill is wide and short). Neither fits: two rows, as before.
+        ViewThatFits {
+            twoRows
             HStack(spacing: 8) {
-                Button {
-                    Haptics.shared.tick()
-                    amount = range.min
-                } label: {
-                    OutlinedText(String(shown), size: 54, fill: .white, width: 5)
-                        .contentTransition(.numericText(value: Double(shown)))
-                        .frame(width: 128, height: 76)
-                        .background(BirdBoard(fill: Palette.orange))
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("Bid \(shown)", comment: "Birdwatch VoiceOver: the bid to send"))
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: raise()
-                    case .decrement: amount = max(shown - range.step, range.min)
-                    @unknown default: break
-                    }
-                }
-                .accessibilityIdentifier("bird.bid.amount")
-                PillButton(icon: nil, color: Palette.teal, size: .medium, width: 76, title: "+\(range.step)",
-                           accessibilityLabel: "Raise 5") { raise() }
-                    .disabled(shown >= range.max)
-                    .groupOpacity(shown >= range.max ? 0.6 : 1)
-                    .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in startRepeating() })
-                    .accessibilityIdentifier("bird.bid.raise")
+                amountControls
+                sendControls
             }
-            HStack(spacing: 8) {
-                PillButton(icon: nil, color: Palette.orange, size: .medium, width: 102,
-                           title: String(localized: "Bid", comment: "Birdwatch: send the bid"), accessibilityLabel: "Bid") {
-                    stopRepeating()
-                    onBid(shown)
-                }
-                .accessibilityIdentifier("bird.bid.send")
-                PillButton(icon: nil, color: Palette.violet, size: .medium, width: 102,
-                           title: String(localized: "Pass", comment: "Birdwatch: pass in the bidding"), accessibilityLabel: "Pass") {
-                    stopRepeating()
-                    onPass()
-                }
-                .accessibilityIdentifier("bird.bid.pass")
-            }
+            twoRows
         }
         .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .onChange(of: range) { _, _ in amount = nil }
         .onDisappear(perform: stopRepeating)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("bird.panel.bid")
+    }
+
+    private var twoRows: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 8) { amountControls }
+            HStack(spacing: 8) { sendControls }
+        }
+    }
+
+    /// The sign and +5.
+    @ViewBuilder private var amountControls: some View {
+        Button {
+            Haptics.shared.tick()
+            amount = range.min
+        } label: {
+            OutlinedText(String(shown), size: 54, fill: .white, width: 5)
+                .contentTransition(.numericText(value: Double(shown)))
+                .frame(width: 128, height: 76)
+                .background(BirdBoard(fill: Palette.orange))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Bid \(shown)", comment: "Birdwatch VoiceOver: the bid to send"))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: raise()
+            case .decrement: amount = max(shown - range.step, range.min)
+            @unknown default: break
+            }
+        }
+        .accessibilityIdentifier("bird.bid.amount")
+        PillButton(icon: nil, color: Palette.teal, size: .medium, width: 76, title: "+\(range.step)",
+                   accessibilityLabel: "Raise 5") { raise() }
+            .disabled(shown >= range.max)
+            .groupOpacity(shown >= range.max ? 0.6 : 1)
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.4).onEnded { _ in startRepeating() })
+            .accessibilityIdentifier("bird.bid.raise")
+    }
+
+    /// Bid, Pass, and Moon when it's offered.
+    @ViewBuilder private var sendControls: some View {
+        PillButton(icon: nil, color: Palette.orange, size: .medium, width: sendWidth,
+                   title: String(localized: "Bid", comment: "Birdwatch: send the bid"), accessibilityLabel: "Bid") {
+            stopRepeating()
+            onBid(shown)
+        }
+        .accessibilityIdentifier("bird.bid.send")
+        PillButton(icon: nil, color: Palette.violet, size: .medium, width: sendWidth,
+                   title: String(localized: "Pass", comment: "Birdwatch: pass in the bidding"), accessibilityLabel: "Pass") {
+            stopRepeating()
+            onPass()
+        }
+        .accessibilityIdentifier("bird.bid.pass")
+        if range.offersMoon {
+            // Last in the row, away from +5: the biggest bid there is, sent at once.
+            PillButton(icon: nil, color: Palette.magenta, size: .medium, width: sendWidth,
+                       title: String(localized: "Moon", comment: "Birdwatch: shoot the moon, bid the most at once"),
+                       accessibilityLabel: "Shoot the moon, bid \(range.max)") {
+                stopRepeating()
+                onBid(range.max)
+            }
+            .accessibilityIdentifier("bird.bid.moon")
+        }
     }
 
     private func raise() {

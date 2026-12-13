@@ -141,8 +141,12 @@ describe("the table's words", () => {
     const r = room.birdwatch!.history.at(-1)!;
     expect(s.bid).toBe(r.bid);
     expect(s.made).toBe(r.made);
+    expect(s.moon).toBe(false);
     expect(s.rows.map((x) => x.total)).toEqual(r.totals);
     expect(s.rows.filter((x) => x.bidding).length).toBe(1);
+    // Friesen: a made bid of the most is a moon shot.
+    room.birdwatch!.history = [...room.birdwatch!.history.slice(0, -1), { ...r, moon: true }];
+    expect(lastHand(room)!.moon).toBe(true);
   });
 
   test("game over names the winning side, and a table everyone left", () => {

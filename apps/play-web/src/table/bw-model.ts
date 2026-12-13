@@ -198,6 +198,8 @@ export type HandSummary = {
   bidder: number;
   bid: number;
   made: boolean;
+  /** The bid winner shot the moon (Friesen, a bid of the most). */
+  moon: boolean;
   trump: Suit;
   rows: { team: number; name: string; change: number; total: number; bidding: boolean; ribbon: string | null }[];
 };
@@ -213,6 +215,7 @@ export function lastHand(room: RoomView): HandSummary | null {
     bidder: r.bidder,
     bid: r.bid,
     made: r.made,
+    moon: r.moon === true,
     trump: r.trump,
     rows: v.teams.map((seats, team) => ({
       team,

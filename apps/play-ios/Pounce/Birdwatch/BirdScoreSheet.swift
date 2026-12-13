@@ -53,7 +53,9 @@ struct BirdSummary: View {
     }
 
     private func summaryWords(bidder: String) -> String {
-        let made = result.made
+        let made = result.made && result.moon == true
+            ? String(localized: "\(bidder) shot the moon", comment: "Birdwatch VoiceOver: the bidder bid the most and took every point")
+            : result.made
             ? String(localized: "\(bidder) made \(result.bid)", comment: "Birdwatch VoiceOver: the hand's bid was made")
             : String(localized: "\(bidder) missed \(result.bid)", comment: "Birdwatch VoiceOver: the hand's bid was missed")
         let sides = model.sides.map { side in
@@ -72,7 +74,9 @@ struct BirdSummary: View {
                 VStack(alignment: .leading, spacing: 2) {
                     OutlinedText(String(localized: "\(SeatInfo.name(room, result.bidder)) bid \(result.bid)", comment: "Birdwatch summary: who bid what"),
                                  size: 20, width: 3, alignment: .leading)
-                    OutlinedText(result.made
+                    OutlinedText(result.made && result.moon == true
+                                 ? String(localized: "Shot the moon!", comment: "Birdwatch summary: the bidder bid the most and took every point")
+                                 : result.made
                                  ? String(localized: "Made it!", comment: "Birdwatch summary: the bid was made")
                                  : String(localized: "Missed", comment: "Birdwatch summary: the bid was missed"),
                                  size: 26, fill: result.made ? Palette.lime : Palette.refuse, width: 4, alignment: .leading)

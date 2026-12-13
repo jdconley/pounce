@@ -81,7 +81,7 @@ enum DemoMode: String {
     case birdBid = "bird-bid", birdNest = "bird-nest", birdTrump = "bird-trump", birdPlay = "bird-play"
     case birdWatch = "bird-watch", birdPartner = "bird-partner", birdPartnerMark = "bird-partner-mark"
     case birdSix = "bird-six", birdBetween = "bird-between", birdOver = "bird-over", birdCurtain = "bird-curtain"
-    case birdTV = "bird-tv", birdLobby = "bird-lobby", birdLobbyReady = "bird-lobby-ready"
+    case birdTV = "bird-tv", birdLobby = "bird-lobby", birdLobbyReady = "bird-lobby-ready", birdMoon = "bird-moon"
     /// Toy Tumble against House Cat boxes on the device (`TumbleDemo`), its lobby, and at a TV.
     case tumblePlay = "tumble-play", tumbleSix = "tumble-six", tumbleTwo = "tumble-two", tumbleTV = "tumble-tv"
     case tumbleCountdown = "tumble-countdown", tumbleLobby = "tumble-lobby", tumbleJunk = "tumble-junk"
@@ -146,7 +146,7 @@ enum DemoMode: String {
     private var baseRoom: RoomView {
         switch self {
         case .birdBid, .birdNest, .birdTrump, .birdPlay, .birdWatch, .birdPartner, .birdPartnerMark, .birdSix, .birdBetween,
-             .birdOver, .birdCurtain, .birdTV, .birdLobby, .birdLobbyReady:
+             .birdOver, .birdCurtain, .birdTV, .birdLobby, .birdLobbyReady, .birdMoon:
             return BirdDemo.room(self)
         case .tumblePlay, .tumbleSix, .tumbleTwo, .tumbleTV, .tumbleCountdown, .tumbleLobby, .tumbleJunk, .tumbleSheet, .tumbleTVOut:
             return TumbleDemo.room(self)

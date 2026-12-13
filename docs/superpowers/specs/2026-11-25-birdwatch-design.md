@@ -91,8 +91,9 @@ The in-app help is written from this section.
 | 1s | not in the deck | highest card of its suit, 15 points | highest card of its suit, 15 points |
 | The Bird | top trump, may be played any time | top trump, may be played any time | top trump (above the 1), follows suit like any trump |
 | Points a hand | 120 | 180 | 180 |
+| Shoot the moon | no | no | a made bid of 180 scores 360 |
 
-Friesen is Tucker with one change: the Bird is not wild. **(JD)**
+Friesen is Tucker with two changes: the Bird is not wild, and a bid of 180 shoots the moon (§4.7). **(JD)**
 
 Counters in every rule set: each 5 is worth 5, each 10 and each 14 is worth 10, and the Bird is worth 20. In Tucker and Friesen each 1 is also worth 15. With 2s, 3s and 4s in the deck (§4.2), each of those ranks under the 5 and is worth nothing.
 
@@ -116,7 +117,8 @@ The deal rotates one seat to the left each hand. The first dealer is picked at r
 - Official bids run from 70 to 120. Tucker and Friesen bids run from 70 to 180. **(JD)**
 - Bidding ends when every player but one has passed. If every player passes without a bid, the dealer takes the hand at the minimum bid. **(call)**
 - A bid of the maximum ends bidding at once.
-- There are no redeals. **(call: the official rules allow a redeal for a hand with no points, which adds a decision for little gain)**
+- **Misdeal.** A hand with no counters is dealt again by the same dealer, as often as it takes, before anyone sees it. The tournament rules let its holder call a redeal during bidding; JD's family plays it in Tucker and Friesen. Here it happens on its own, in every rule set, so there is no decision to make. **(JD, 2026-12-12)**
+- **Shoot the moon (Friesen).** The bid panel has a Moon button that bids 180 at once, which ends bidding. Any bid of 180 under Friesen is a moon shot, however it was reached. **(JD, 2026-12-12)**
 
 ### 4.4 The nest and trump
 
@@ -148,6 +150,7 @@ Add up the counters each side took, including the nest discards won with the las
 - **Made it:** the bidding side took at least its bid, so it scores the points it took.
 - **Missed:** the bidding side loses the amount of its bid. It scores nothing for the points it took.
 - The other sides always score the points they took.
+- **Shooting the moon (Friesen):** a made bid of 180, which means taking every point, scores 360. A missed one loses 180, like any missed bid. **(JD: 360 for a made moon; call: a miss costs the bid)**
 
 Scores can go below zero.
 

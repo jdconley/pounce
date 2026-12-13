@@ -47,8 +47,11 @@ export type BirdView = {
   winners: Seat[];
   /** The cards the seat on the move may play, when this device controls it. */
   playable?: CardId[];
-  /** The bids the seat on the move may make (or pass), when this device controls it. */
-  bidRange?: { min: number; max: number; step: number };
+  /**
+   * The bids the seat on the move may make (or pass), when this device controls it. `moon`: a bid
+   * of `max` shoots the moon (a made one scores double), so the device offers it as its own button.
+   */
+  bidRange?: { min: number; max: number; step: number; moon?: true };
   /** The nest the bid winner just took, while they choose what to put back: their device only. */
   fromNest?: CardId[];
   /** What the bid winner put back: their device only, until the hand is over, then everyone. */
@@ -110,7 +113,7 @@ export function viewFor(s: BirdState, controlled: readonly Seat[]): BirdView {
     tricks: [...s.tricks],
     winners: [...s.winners],
     ...(s.phase === "play" && mine(turn) ? { playable: playable(s, turn) } : {}),
-    ...(s.phase === "bidding" && mine(turn) ? { bidRange: { min: minBid(s), max: rules.maxBid, step: rules.bidStep } } : {}),
+    ...(s.phase === "bidding" && mine(turn) ? { bidRange: { min: minBid(s), max: rules.maxBid, step: rules.bidStep, ...(rules.moon ? { moon: true as const } : {}) } } : {}),
     ...(s.phase === "nest" && mine(bidWinner) ? { fromNest: [...s.fromNest] } : {}),
     ...putBack,
     ...(s.phase === "partner" && mine(turn)

@@ -30,6 +30,8 @@ export function howToPlay(rules: RuleSetId): string[] {
     BIRD[rules],
     POINTS[rules],
     "Make your bid to score what you took. Miss it and lose the bid.",
+    ...(rules === "friesen" ? ["Moon bids 180 at once. Take every point and score 360."] : []),
+    "A hand with no points is dealt again.",
     "With 5 players, the bid winner calls a card. Whoever holds it is their secret partner.",
     `First side to ${TARGET[rules]} wins.`,
   ];

@@ -136,8 +136,8 @@ then the build setting (Debug: `http://localhost:8787`, optionally overridden by
   (`scripts/dev-server.sh` deals it by default). Its demos, offline, on `BirdDemoSocket` (a bid wins the
   feeder, the hand moves on as the server would, roughly): `bird-bid`, `bird-nest`, `bird-trump`,
   `bird-play` (my move, fish only), `bird-watch`, `bird-partner` (five players, calling), `bird-partner-mark`
-  (five players, I hold the called card), `bird-six` (Friesen, a House Cat playing for someone who left),
-  `bird-between`, `bird-over`, `bird-curtain` (two seats on this phone), `bird-tv` (a TV shows the table:
+  (five players, I hold the called card), `bird-six` (Friesen, with Moon, a House Cat playing for someone who left),
+  `bird-between`, `bird-moon` (Friesen, I shot the moon), `bird-over`, `bird-curtain` (two seats on this phone), `bird-tv` (a TV shows the table:
   just the hand), `bird-lobby` and `bird-lobby-ready`. `-bird-autoplay` makes this phone's seat play itself
   through the scene's own calls (`BirdwatchLiveTests` plays 4, 5 and 6 players to game over with it), and
   `-show-scores` opens the score sheet. On the TV: `-tv-preview birdwatch -seats <4|5|6>` and

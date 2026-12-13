@@ -24,6 +24,8 @@ export type RuleSet = {
   bird: number;
   /** The Bird may be played at any time (official, tucker), or only as a trump (friesen). */
   birdWild: boolean;
+  /** Shooting the moon (friesen): a bid of `maxBid` that's made scores double. */
+  moon: boolean;
   minBid: number;
   maxBid: number;
   /** Every bid is a multiple of this, and raises the high bid by at least this. */
@@ -51,6 +53,7 @@ const official: RuleSet = {
   counters: COUNTERS,
   bird: 20,
   birdWild: true,
+  moon: false,
   minBid: 70,
   maxBid: 120,
   bidStep: 5,
@@ -69,6 +72,7 @@ const tucker: RuleSet = {
   counters: { ...COUNTERS, 1: 15 },
   bird: 20,
   birdWild: true,
+  moon: false,
   minBid: 70,
   maxBid: 180,
   bidStep: 5,
@@ -76,8 +80,8 @@ const tucker: RuleSet = {
   total: 180,
 };
 
-/** Tucker with one change: the Bird is not wild (design §4.1). */
-const friesen: RuleSet = { ...tucker, id: "friesen", birdWild: false };
+/** Tucker with two changes: the Bird is not wild, and a made bid of 180 scores 360 (design §4.1, §4.7). */
+const friesen: RuleSet = { ...tucker, id: "friesen", birdWild: false, moon: true };
 
 export const RULE_SETS: Readonly<Record<RuleSetId, RuleSet>> = { official, tucker, friesen };
 
