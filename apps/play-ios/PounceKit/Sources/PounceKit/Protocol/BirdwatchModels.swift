@@ -147,17 +147,23 @@ public struct BirdLastTrick: Codable, Equatable, Sendable {
     }
 }
 
-/// The bids the seat on the move may make now (pass is always allowed).
+/// The bids the seat on the move may make now (pass is always allowed). `moon`: a bid of `max`
+/// shoots the moon (Friesen: made, it scores double), so the panel offers it as its own button.
 public struct BirdBidRange: Codable, Equatable, Sendable {
     public var min: Int
     public var max: Int
     public var step: Int
+    public var moon: Bool?
 
-    public init(min: Int, max: Int, step: Int = 5) {
+    public init(min: Int, max: Int, step: Int = 5, moon: Bool? = nil) {
         self.min = min
         self.max = max
         self.step = step
+        self.moon = moon
     }
+
+    /// The table plays with shooting the moon.
+    public var offersMoon: Bool { moon == true }
 }
 
 /// One finished hand. `taken`, `change` and `totals` are per side (`BirdView.teams`).
@@ -170,13 +176,15 @@ public struct BirdHandResult: Codable, Equatable, Sendable {
     public var partner: Seat?
     public var trump: BirdSuit
     public var made: Bool
+    /// The bidder shot the moon (Friesen, a bid of the most): made, it scored double.
+    public var moon: Bool?
     public var taken: [Int]
     public var change: [Int]
     public var totals: [Int]
 
     public init(
-        hand: Int, bidder: Seat, bid: Int, partner: Seat? = nil, trump: BirdSuit, made: Bool, taken: [Int], change: [Int],
-        totals: [Int]
+        hand: Int, bidder: Seat, bid: Int, partner: Seat? = nil, trump: BirdSuit, made: Bool, moon: Bool? = nil, taken: [Int],
+        change: [Int], totals: [Int]
     ) {
         self.hand = hand
         self.bidder = bidder
@@ -184,12 +192,13 @@ public struct BirdHandResult: Codable, Equatable, Sendable {
         self.partner = partner
         self.trump = trump
         self.made = made
+        self.moon = moon
         self.taken = taken
         self.change = change
         self.totals = totals
     }
 
-    private enum CodingKeys: String, CodingKey { case hand, bidder, bid, partner, trump, made, taken, change, totals }
+    private enum CodingKeys: String, CodingKey { case hand, bidder, bid, partner, trump, made, moon, taken, change, totals }
 
     public func encode(to encoder: any Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
@@ -199,6 +208,7 @@ public struct BirdHandResult: Codable, Equatable, Sendable {
         try c.encode(partner, forKey: .partner)  // null: alone, or a team game
         try c.encode(trump, forKey: .trump)
         try c.encode(made, forKey: .made)
+        try c.encodeIfPresent(moon, forKey: .moon)
         try c.encode(taken, forKey: .taken)
         try c.encode(change, forKey: .change)
         try c.encode(totals, forKey: .totals)

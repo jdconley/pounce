@@ -50,7 +50,7 @@ function setup() {
 describe("Birdwatch samples through the store", () => {
   test("every snapshot lands, with its view under `birdwatch`", async () => {
     const snapshots = samples.filter((s) => s.message.t === "snapshot");
-    expect(snapshots.length).toBe(19);
+    expect(snapshots.length).toBe(20);
     for (const s of snapshots) {
       const { sockets, store } = setup();
       store.start();

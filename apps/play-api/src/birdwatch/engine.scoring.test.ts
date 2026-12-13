@@ -76,6 +76,42 @@ describe("winning", () => {
   });
 });
 
+describe("shooting the moon (friesen)", () => {
+  /**
+   * Four players, trump fish, one trick left: seat 0 takes it with the 1 (25 in it) and the
+   * put-back cards (40). 115 was taken before it, by seat 0's side unless `oppsTook`.
+   */
+  function moonLast(rules: "friesen" | "tucker", bid: number, oppsTook = 0): BirdState {
+    return inPlay({
+      rules,
+      hands: [[fish(1)], [fish(6)], [fish(10)], [fish(7)]],
+      trump: "fish",
+      bid,
+      over: { points: [115 - oppsTook, oppsTook, 0, 0], putBack: [bell(5), bell(10), feather(14), mouse(14), feather(5)].sort((a, b) => a - b) },
+    });
+  }
+
+  test("a made bid of 180 scores 360", () => {
+    const { state, events } = playOut(moonLast("friesen", 180));
+    expect(state.history[0]).toMatchObject({ bid: 180, made: true, moon: true, taken: [180, 0], change: [360, 0], totals: [360, 0] });
+    expect(events.at(-1)).toMatchObject({ kind: "handOver", result: { moon: true, change: [360, 0] } });
+  });
+
+  test("a missed moon loses the 180 bid", () => {
+    const { state } = playOut(moonLast("friesen", 180, 5));
+    expect(state.history[0]).toMatchObject({ made: false, moon: true, taken: [175, 5], change: [-180, 5] });
+  });
+
+  test("a lower bid, or 180 under tucker, scores as usual", () => {
+    const lower = playOut(moonLast("friesen", 175)).state.history[0];
+    expect(lower).toMatchObject({ made: true, change: [180, 0] });
+    expect(lower).not.toHaveProperty("moon");
+    const tucker = playOut(moonLast("tucker", 180)).state.history[0];
+    expect(tucker).toMatchObject({ made: true, change: [180, 0] });
+    expect(tucker).not.toHaveProperty("moon");
+  });
+});
+
 describe("five players", () => {
   /** Seat 0 won at 70; nothing left to take but the last trick, which seat 0 wins with no counters in it. */
   function fiveLast(holder: number | null): BirdState {

@@ -30,6 +30,8 @@ export type HandResult = {
   partner: Seat | null;
   trump: Suit;
   made: boolean;
+  /** Only when the bid winner shot the moon (a bid of the most, under a rule set with `moon`). */
+  moon?: true;
   /** Per team: the counters its side took this hand, the put-back cards included. */
   taken: number[];
   /** Per team: what the hand did to its score. */
@@ -184,12 +186,25 @@ function withRng<T>(s: BirdState, use: (rng: () => number) => T): T {
 
 const byId = (a: CardId, b: CardId) => a - b;
 
+/**
+ * A hand with no counters is a misdeal: the same dealer shuffles and deals again, as often as it
+ * takes (design §4.2). The tournament rules let its holder call for a redeal; here it just happens.
+ * Past this many tries, keep the deal. It never comes close: a misdeal is 1 deal in 60 (Tucker,
+ * 4 players) up to 2 in 5 (Official, 6 players, where the 2s, 3s and 4s are in).
+ */
+const MISDEAL_TRIES = 100;
+
 /** Shuffles and deals hand `s.hand` (mutates `s`): new hands and nest, and bidding starts left of the dealer. */
 function deal(s: BirdState): void {
-  const { hand: size } = dealFor(rulesOf(s), s.seats);
-  const deck = withRng(s, (rng) => shuffle(deckFor(rulesOf(s), s.seats), rng));
-  s.hands = Array.from({ length: s.seats }, (_, seat) => deck.slice(seat * size, (seat + 1) * size).sort(byId));
-  s.nest = deck.slice(s.seats * size).sort(byId);
+  const rules = rulesOf(s);
+  const { hand: size } = dealFor(rules, s.seats);
+  const pointless = (hand: readonly CardId[]) => hand.every((c) => counterOf(rules, c) === 0);
+  for (let tries = 0; tries < MISDEAL_TRIES; tries++) {
+    const deck = withRng(s, (rng) => shuffle(deckFor(rules, s.seats), rng));
+    s.hands = Array.from({ length: s.seats }, (_, seat) => deck.slice(seat * size, (seat + 1) * size).sort(byId));
+    s.nest = deck.slice(s.seats * size).sort(byId);
+    if (!s.hands.some(pointless)) break;
+  }
   s.fromNest = [];
   s.putBack = [];
   s.bids = new Array<number | null>(s.seats).fill(null);
@@ -475,6 +490,9 @@ function endHand(s: BirdState, lastWinner: Seat, events: BirdEvent[]): void {
   const sum = (seats: readonly Seat[]) => seats.reduce((total, seat) => total + (s.points[seat] as number), 0);
   const biddingTook = sum(bidding);
   const made = biddingTook >= high.amount;
+  // Shooting the moon: a made bid of the most scores double.
+  const moon = rules.moon && high.amount === rules.maxBid;
+  const scoredMade = moon ? biddingTook * 2 : biddingTook;
   const others = Array.from({ length: s.seats }, (_, seat) => seat).filter((seat) => !bidding.includes(seat));
 
   const taken = s.teams.map((team) => {
@@ -482,7 +500,7 @@ function endHand(s: BirdState, lastWinner: Seat, events: BirdEvent[]): void {
     if (bidding.includes(first)) return biddingTook;
     return s.seats === 5 ? sum(others) : sum(team);
   });
-  const change = s.teams.map((team, i) => (bidding.includes(team[0] as Seat) ? (made ? biddingTook : -high.amount) : (taken[i] as number)));
+  const change = s.teams.map((team, i) => (bidding.includes(team[0] as Seat) ? (made ? scoredMade : -high.amount) : (taken[i] as number)));
   s.scores = s.scores.map((score, i) => score + (change[i] as number));
   const result: HandResult = {
     hand: s.hand,
@@ -491,6 +509,7 @@ function endHand(s: BirdState, lastWinner: Seat, events: BirdEvent[]): void {
     partner: s.seats === 5 ? s.holder : null,
     trump: s.trump as Suit,
     made,
+    ...(moon ? { moon: true as const } : {}),
     taken,
     change,
     totals: [...s.scores],

@@ -160,6 +160,11 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
     learnTip("bw.bid");
     act({ type: "bid", amount });
   };
+  const moon = () => {
+    if (step !== "bid" || busy || !v.bidRange?.moon) return nope(document.getElementById("bw-moon"));
+    learnTip("bw.bid");
+    act({ type: "bid", amount: v.bidRange.max });
+  };
   const pass = () => {
     if (step !== "bid" || busy) return nope(document.getElementById("bw-pass"));
     learnTip("bw.bid");
@@ -302,7 +307,7 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
 
           <div class="bw-panel" style={panelStyle}>
             {step === "bid" && v.bidRange ? (
-              <BidPanel range={v.bidRange} amount={amount} setAmount={setAmount} onBid={bid} onPass={pass} busy={busy} />
+              <BidPanel range={v.bidRange} amount={amount} setAmount={setAmount} onBid={bid} onMoon={moon} onPass={pass} busy={busy} />
             ) : step === "nest" ? (
               <NestBar need={v.nestSize} chosen={chosen.length} onDone={nestDone} busy={busy} />
             ) : step === "trump" ? (

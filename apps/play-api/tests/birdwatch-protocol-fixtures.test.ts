@@ -131,8 +131,9 @@ function snapshots() {
   }
   const partnerShown = five.snapshotFor(device((winner + 1) % 5));
 
-  // Six players, friesen, and a person who leaves: a House Cat takes their seat.
+  // Six players, friesen: the bid on the move may shoot the moon. Then a person leaves, and a House Cat takes their seat.
   const six = table(6, "friesen");
+  const moonBid = six.snapshotFor(device(actor(game(six)) as number));
   six.handle("devC", { t: "act", seat: 2, action: { type: "forfeit" } });
   const tookOver = six.snapshotFor("devA");
 
@@ -143,7 +144,7 @@ function snapshots() {
 
   return {
     lobby, bidding, watching, bid, nestTaken, nestWaiting, naming, leading, following, otherInPlay, afterTrick, between, ended,
-    calling, partnerSecret, partnerUnknown, partnerShown, tookOver, left,
+    calling, partnerSecret, partnerUnknown, partnerShown, moonBid, tookOver, left,
   };
 }
 
@@ -158,6 +159,7 @@ function serverSamples(): Sample<ServerMessage>[] {
     { seat: 0, card: mouse(6) },
   ];
   const result = { hand: 3, bidder: 1, bid: 85, partner: null, trump: "fish" as const, made: true, taken: [30, 90], change: [30, 90], totals: [145, 210] };
+  const moon = { hand: 4, bidder: 0, bid: 180, partner: null, trump: "bell" as const, made: true, moon: true as const, taken: [180, 0], change: [360, 0], totals: [505, 210] };
   return [
     { name: "snapshot-lobby", message: s.lobby },
     { name: "snapshot-bidding-your-move", message: s.bidding },
@@ -176,6 +178,7 @@ function serverSamples(): Sample<ServerMessage>[] {
     { name: "snapshot-five-you-are-partner", message: s.partnerSecret },
     { name: "snapshot-five-partner-hidden", message: s.partnerUnknown },
     { name: "snapshot-five-partner-shown", message: s.partnerShown },
+    { name: "snapshot-six-bidding-moon", message: s.moonBid },
     { name: "snapshot-six-house-cat", message: s.tookOver },
     { name: "snapshot-over-left", message: s.left },
     { name: "event-dealt-own", message: bird(4, { kind: "dealt", hand: 2, dealer: 1, handCounts: [9, 9, 9, 9], hands: { 0: [4, 6, 9, 17, 18, 30, 33, 41, 56] } }) },
@@ -194,6 +197,7 @@ function serverSamples(): Sample<ServerMessage>[] {
     { name: "event-partner", message: bird(14, { kind: "partner", seat: 4 }) },
     { name: "event-trick", message: bird(15, { kind: "trick", winner: 3, cards: trick, points: 25 }) },
     { name: "event-handOver", message: bird(16, { kind: "handOver", result, putBack: [5, 7, 19, 32, 46] }) },
+    { name: "event-handOver-moon", message: bird(16, { kind: "handOver", result: moon, putBack: [5, 7, 19, 32, 46] }) },
     { name: "event-gameOver-target", message: bird(17, { kind: "gameOver", winners: [1, 3], scores: [145, 310], reason: "target" }) },
     { name: "event-gameOver-left", message: bird(18, { kind: "gameOver", winners: [], scores: [40, 75], reason: "left" }) },
     { name: "event-houseCat", message: event(19, { kind: "houseCat", seat: 2 }) },
@@ -249,6 +253,7 @@ test("Birdwatch's server samples match the committed file, and are real", () => 
   const by = (name: string) => viewIn(snaps.find((s) => s.name === name)?.snap as Snapshot);
   expect(by("snapshot-bidding-your-move").bidRange).toEqual({ min: 70, max: 120, step: 5 });
   expect(by("snapshot-bidding-watching").bidRange).toBeUndefined();
+  expect(by("snapshot-six-bidding-moon").bidRange).toEqual({ min: 70, max: 180, step: 5, moon: true });
   expect(by("snapshot-nest-bid-winner").fromNest).toHaveLength(5);
   expect(by("snapshot-nest-waiting").fromNest).toBeUndefined();
   expect(by("snapshot-play-follow").playable?.length).toBeGreaterThan(0);

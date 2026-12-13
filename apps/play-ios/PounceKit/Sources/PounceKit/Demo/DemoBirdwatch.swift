@@ -20,10 +20,12 @@ extension DemoFixtures {
         case partner
         /// Five players: I hold the called card (the partner mark on my hand).
         case partnerMark = "partner-mark"
-        /// Six players, Friesen, bidding; a House Cat plays for Otis, who left.
+        /// Six players, Friesen, bidding (with Moon); a House Cat plays for Otis, who left.
         case six
         /// Between hands: the summary.
         case between
+        /// Between hands, Friesen: I shot the moon.
+        case moon
         /// Game over.
         case over
         /// Two seats on this phone: the curtain is up for seat 0.
@@ -124,7 +126,16 @@ extension DemoFixtures {
                 rules: .friesen, seats: 6, target: 500, maxBid: 180, nestSize: 3, teams: birdTeams(6), scores: [210, 145, 95],
                 phase: .bidding, hand: 4, dealer: 4, turn: 0, handCounts: [9, 9, 9, 9, 9, 9], hands: [0: six],
                 bids: [nil, nil, nil, nil, nil, 90], passed: [false, false, false, false, false, false], high: BirdHigh(seat: 5, amount: 90),
-                bidRange: BirdBidRange(min: 95, max: 180))
+                bidRange: BirdBidRange(min: 95, max: 180, moon: true))
+        case .moon:
+            options = RoomOptions(rules: .friesen)
+            let result = BirdHandResult(hand: 2, bidder: 0, bid: 180, trump: fe, made: true, moon: true, taken: [180, 0], change: [360, 0], totals: [455, 75])
+            view = BirdView(
+                rules: .friesen, seats: 4, target: 500, maxBid: 180, teams: birdTeams(4), scores: [455, 75],
+                history: [BirdHandResult(hand: 1, bidder: 3, bid: 75, trump: b, made: true, taken: [95, 85], change: [95, 85], totals: [95, 75]), result],
+                phase: .between, hand: 2, dealer: 2, turn: nil, handCounts: [0, 0, 0, 0], hands: [0: []], bids: [180, nil, nil, 75],
+                passed: [false, true, true, true], high: BirdHigh(seat: 0, amount: 180), trump: fe, points: [155, 0, 25, 0],
+                tricks: [7, 0, 3, 0], putBack: nest)
         case .between:
             let result = BirdHandResult(hand: 2, bidder: 0, bid: 85, trump: fe, made: true, taken: [95, 25], change: [95, 25], totals: [140, 100])
             view = BirdView(

@@ -4,7 +4,7 @@ import { errorOf, fish, game, mouse, ok } from "../../tests/birdwatch-helpers";
 
 import { BIRD } from "./cards";
 import { actor, applyAction, minBid, newGame, teamsFor, type BirdState } from "./engine";
-import { dealFor, RULE_SETS } from "./rules";
+import { counterOf, dealFor, RULE_SETS } from "./rules";
 
 const left = (s: BirdState) => (s.dealer + 1) % s.seats;
 
@@ -29,6 +29,21 @@ describe("a new game", () => {
   test("teams sit across the table", () => {
     expect(teamsFor(4)).toEqual([[0, 2], [1, 3]]);
     expect(teamsFor(6)).toEqual([[0, 3], [1, 4], [2, 5]]);
+  });
+
+  test("a hand with no counters is a misdeal: it is dealt again, so every hand holds points", () => {
+    const rulesets = ["official", "tucker", "friesen"] as const;
+    for (const rules of rulesets) {
+      for (const seats of [4, 5, 6]) {
+        for (let n = 1; n <= 300; n++) {
+          let s = newGame(seats, [n, (n * 2654435761) >>> 0, 7, seats], { rules });
+          for (let hand = 0; hand < 3; hand++) {
+            for (const h of s.hands) expect(h.some((c) => counterOf(RULE_SETS[rules], c) > 0)).toBe(true);
+            s = ok(applyAction({ ...s, phase: "between" }, 0, { type: "nextHand" })).state;
+          }
+        }
+      }
+    }
   });
 
   test("only 4 to 6 players, and only a known rule set", () => {

@@ -477,6 +477,8 @@ div.bw-strip {
   align-items: center;
   justify-content: center;
   pointer-events: none;
+  /* The bid's controls fold into two rows when the panel is narrow (see .bw-bid below). */
+  container-type: inline-size;
 }
 
 .bw-panel > * {
@@ -530,6 +532,61 @@ div.bw-strip {
   min-width: clamp(56px, 15vw, 80px);
   font: 900 1.3rem / 1 var(--round);
   touch-action: none;
+}
+
+/*
+ * A narrow panel (a small phone, or a phone on its side, where the panel is a column): the sign
+ * on the left over both rows, +5 and Bid on top, Pass (and Moon) under them. One row of four or
+ * five would run off the panel.
+ */
+@container (max-width: 340px) {
+  .bw-bid {
+    display: grid;
+    grid-template-columns: auto 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+    gap: 6px 8px;
+    height: min(100%, 104px);
+    padding-bottom: 5px;
+  }
+
+  .bw-bid .btn {
+    min-width: 0;
+    min-height: 0;
+    padding: 2px 8px 4px;
+    font-size: 1.1rem;
+    box-shadow: 0 4px 0 var(--ink), inset 0 3px 0 rgba(255, 255, 255, 0.45);
+  }
+
+  .bw-bid-sign {
+    grid-area: 1 / 1 / 3 / 2;
+    align-self: center;
+    min-width: 84px;
+    height: 100%;
+  }
+
+  .bw-bid-n {
+    font-size: 2.6rem;
+  }
+
+  .bw-raise {
+    grid-area: 1 / 2;
+  }
+
+  #bw-bid {
+    grid-area: 1 / 3;
+  }
+
+  #bw-pass {
+    grid-area: 2 / 2 / 3 / 4;
+  }
+
+  .bw-bid.moon #bw-pass {
+    grid-area: 2 / 2;
+  }
+
+  #bw-moon {
+    grid-area: 2 / 3;
+  }
 }
 
 .bw-nest {

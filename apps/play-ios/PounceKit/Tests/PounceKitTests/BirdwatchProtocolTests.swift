@@ -28,7 +28,7 @@ import Testing
 
     @Test func decodesEveryBirdwatchFixture() throws {
         let fixtures = try Fixtures.birdwatchServerMessages()
-        #expect(fixtures.count == 54)
+        #expect(fixtures.count == 56)
         for (name, json) in fixtures {
             #expect(throws: Never.self, "\(name)") { _ = try Codec.decode(json) }
         }
@@ -53,10 +53,18 @@ import Testing
         #expect(view.teams == [[0, 2], [1, 3]])
         #expect(view.hands[1] == [4, 6, 9, 24, 38, 49, 50, 53, 56])
         #expect(view.bidRange == BirdBidRange(min: 70, max: 120, step: 5))
+        #expect(view.bidRange?.offersMoon == false)
         #expect(view.bids == [nil, nil, nil, nil])
         #expect(view.playable == nil)
         #expect(room.liveTurn == 1)
         #expect(room.birdRules == .official)
+    }
+
+    @Test func friesenBiddingOffersTheMoon() throws {
+        let view = try #require(try room("snapshot-six-bidding-moon").birdwatch)
+        #expect(view.rules == .friesen)
+        #expect(view.bidRange == BirdBidRange(min: 70, max: 180, step: 5, moon: true))
+        #expect(view.bidRange?.offersMoon == true)
     }
 
     @Test func theNestComesOnlyToTheBidWinner() throws {
@@ -142,7 +150,11 @@ import Testing
             points: 25))
         guard case .handOver(let result, _) = try event("event-handOver") else { Issue.record("no handOver"); return }
         #expect(result.made)
+        #expect(result.moon == nil)
         #expect(result.totals == [145, 210])
+        guard case .handOver(let moon, _) = try event("event-handOver-moon") else { Issue.record("no moon handOver"); return }
+        #expect(moon.moon == true)
+        #expect(moon.change == [360, 0])
         #expect(try event("event-gameOver-target") == .gameOver(winners: [1, 3], scores: [145, 310], reason: .target))
         #expect(try event("event-gameOver-left") == .gameOver(winners: [], scores: [40, 75], reason: .left))
         guard case .event(_, .houseCat(let seat)) = try fixture("event-houseCat") else { Issue.record("no houseCat"); return }

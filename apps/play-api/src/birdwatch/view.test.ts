@@ -37,6 +37,8 @@ describe("what a device sees", () => {
     const seat = actor(s) as number;
     expect(viewFor(s, [seat]).bidRange).toEqual({ min: 70, max: 180, step: 5 });
     expect(viewFor(s, [(seat + 1) % 4]).bidRange).toBeUndefined();
+    const friesen = game(4, "friesen");
+    expect(viewFor(friesen, [actor(friesen) as number]).bidRange).toEqual({ min: 70, max: 180, step: 5, moon: true });
   });
 
   test("the nest only to the bid winner, the put-back cards only to them until the hand is scored", () => {

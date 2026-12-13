@@ -47,12 +47,16 @@ function useHold(fn: () => void) {
   return { onPointerDown: start, onPointerUp: stop, onPointerLeave: stop, onPointerCancel: stop };
 }
 
-/** The bid: one big number on the sign, +5 (hold to raise faster), Bid and Pass. */
+/**
+ * The bid: one big number on the sign, +5 (hold to raise faster), Bid and Pass, and Moon where the
+ * rules shoot the moon (Friesen): the most there is, sent at once. Moon goes last, away from +5.
+ */
 export function BidPanel(props: {
-  range: { min: number; max: number; step: number };
+  range: { min: number; max: number; step: number; moon?: true };
   amount: number;
   setAmount: (n: number | ((a: number) => number)) => void;
   onBid: () => void;
+  onMoon: () => void;
   onPass: () => void;
   busy: boolean;
 }) {
@@ -68,7 +72,7 @@ export function BidPanel(props: {
   };
   const hold = useHold(raise);
   return (
-    <div class="bw-bid" role="group" aria-label="Your bid">
+    <div class={`bw-bid ${range.moon ? "moon" : ""}`} role="group" aria-label="Your bid">
       <Button id="bw-pass" variant="violet" onClick={props.onPass} disabled={props.busy}>
         Pass
       </Button>
@@ -95,6 +99,11 @@ export function BidPanel(props: {
       <Button id="bw-bid" variant="ok" onClick={props.onBid} disabled={props.busy}>
         Bid
       </Button>
+      {range.moon ? (
+        <Button id="bw-moon" variant="magenta" onClick={props.onMoon} disabled={props.busy} aria-label={`Shoot the moon, bid ${range.max}`}>
+          Moon
+        </Button>
+      ) : null}
     </div>
   );
 }
@@ -169,7 +178,7 @@ export function HandSummaryCard(props: { room: RoomView }) {
         <h2 class="outlined title">
           {seatName(props.room.seats[s.bidder])} bid {s.bid}
         </h2>
-        <p class={`bw-made ${s.made ? "made" : "missed"}`}>{s.made ? "Made it" : "Missed"}</p>
+        <p class={`bw-made ${s.made ? "made" : "missed"}`}>{s.made ? (s.moon ? "Shot the moon" : "Made it") : "Missed"}</p>
         <ul>
           {s.rows.map((r) => (
             <li class={r.bidding ? "bidding" : ""} style={{ ["--ribbon" as string]: r.ribbon ?? "transparent" }}>

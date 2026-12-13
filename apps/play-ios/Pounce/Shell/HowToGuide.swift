@@ -81,6 +81,16 @@ struct HowToGuide {
             points.append(String(localized: "Each 1 is 15.", comment: "Birdwatch rules: the 1 counts 15 in Tucker and Friesen"))
         }
         points.append(String(localized: "Every hand holds \(top) points.", comment: "Birdwatch rules: the points in a hand"))
+        var bidding = [
+            String(localized: "Bid how many points your side will take: 70 up to \(top), by 5s. Or pass, and you're out of the bidding.", comment: "Birdwatch rules: bidding"),
+        ]
+        if rules == .friesen {
+            bidding.append(String(localized: "Moon bids 180 at once. Take every point and score 360.", comment: "Birdwatch rules: Friesen's shoot the moon"))
+        }
+        bidding += [
+            String(localized: "The high bid takes the feeder's cards, puts the same number back and names trump.", comment: "Birdwatch rules: the nest"),
+            String(localized: "A hand with no points is dealt again.", comment: "Birdwatch rules: a misdeal is reshuffled"),
+        ]
         let bird = rules == .friesen
             ? String(localized: "The Bird is the top trump. Play it like any trump: when trump is led, or when you can't follow suit.", comment: "Birdwatch rules: Friesen's Bird")
             : String(localized: "The Bird is the top trump, and you can play it any time.", comment: "Birdwatch rules: the wild Bird")
@@ -94,10 +104,7 @@ struct HowToGuide {
                     ] + deck),
                 Section(
                     title: String(localized: "Bidding", comment: "Birdwatch rules section"), color: Palette.orange,
-                    lines: [
-                        String(localized: "Bid how many points your side will take: 70 up to \(top), by 5s. Or pass, and you're out of the bidding.", comment: "Birdwatch rules: bidding"),
-                        String(localized: "The high bid takes the feeder's cards, puts the same number back and names trump.", comment: "Birdwatch rules: the nest"),
-                    ]),
+                    lines: bidding),
                 Section(
                     title: String(localized: "Tricks", comment: "Birdwatch rules section"), color: Palette.teal,
                     lines: [

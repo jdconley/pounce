@@ -75,6 +75,20 @@ final class BirdwatchTests: XCTestCase {
         XCTAssertTrue(el(app, "bird.scores.close").waitForExistence(timeout: Live.t(5)), "no score sheet")
     }
 
+    func testMoonBidsTheMostAtOnceUnderFriesenOnly() {
+        let official = launch("bird-bid")
+        XCTAssertTrue(el(official, "bird.bid.send").waitForExistence(timeout: Live.t(5)), "no bid panel")
+        XCTAssertFalse(el(official, "bird.bid.moon").exists, "Moon outside Friesen")
+        official.terminate()
+
+        let app = launch("bird-six")
+        let moon = el(app, "bird.bid.moon")
+        XCTAssertTrue(moon.waitForExistence(timeout: Live.t(5)), "no Moon")
+        XCTAssertEqual(moon.label, "Shoot the moon, bid 180")
+        moon.tap()
+        XCTAssertTrue(el(app, "bird.panel.nest").waitForExistence(timeout: Live.t(5)), "Moon didn't win the bid: \(probe(app))")
+    }
+
     func testFivePlayersCallAPartner() {
         let app = launch("bird-partner")
         // The picker comes up on its own; calling the 12 of feather (trump) starts the play.
