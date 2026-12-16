@@ -7,6 +7,10 @@ import SwiftUI
 /// the score strip, and this seat's hand. The hand's phases (bid, trump, partner) are SwiftUI
 /// panels over the sill (`BirdStage`); putting cards back happens on the hand itself.
 ///
+/// A finished trick rises off the sill into the window (`BirdLastTrickNode`) and waits there until
+/// this phone plays its next card or the plate is tapped, so no one misses it; the table plays on
+/// underneath. Each phone keeps its own: nobody waits for anyone.
+///
 /// `redraw` is idempotent: it lays every node out from the store's room (`model`), the hand from
 /// the seat pass-and-play has revealed (read at every redraw, so a reveal never outlives its turn).
 /// Events animate through `enqueue`, in server order; the snapshot that follows each action
@@ -18,7 +22,7 @@ import SwiftUI
 @MainActor
 final class BirdScene: SKScene {
     enum Layer: CGFloat {
-        case background = 0, window = 5, seats = 20, sill = 30, trick = 35, chrome = 40, strip = 45, hand = 60, drag = 90, fx = 100
+        case background = 0, window = 5, seats = 20, last = 25, sill = 30, trick = 35, chrome = 40, strip = 45, hand = 60, drag = 90, fx = 100
     }
 
     let store: RoomStore
@@ -98,7 +102,19 @@ final class BirdScene: SKScene {
         var moved = false
         var onMenu = false
         var onStrip = false
+        var onLast = false
     }
+
+    /// The last trick in the window, the one this phone put away (a later snapshot doesn't bring
+    /// it back), and the server's last trick at the last redraw (a new one is shown).
+    let lastTrick = BirdLastTrickNode()
+    private(set) var held: BirdLastTrick?
+    private var putAway: BirdLastTrick?
+    private var modelLast: BirdLastTrick?
+    /// A finished trick is rising off the sill; put away as soon as it lands (this phone played
+    /// while it rose).
+    private var lifting = false
+    private var putAwayOnLanding = false
 
     // Nodes.
     private let background = SKSpriteNode(texture: TableArt.image(ArtName.roomBg))
@@ -176,6 +192,9 @@ final class BirdScene: SKScene {
         mySign.addChild(mySignText)
         stripLayer.zPosition = Layer.strip.rawValue
         addChild(stripLayer)
+        lastTrick.zPosition = Layer.last.rawValue
+        lastTrick.isHidden = true
+        addChild(lastTrick)
         banner.zPosition = Layer.fx.rawValue
         addChild(banner)
     }
@@ -274,6 +293,7 @@ final class BirdScene: SKScene {
         drawWindow(layout, model: model)
         drawSeats(layout, model: model, seats: mode == .handOnly ? [] : seats)
         drawSill(layout, model: model, bottom: bottom)
+        drawLast(layout, model: model)
         drawStrip(layout, model: model)
         drawHand(layout, model: model, seat: bottom, cards: hand)
         drawBanner(layout, model: model)
@@ -297,6 +317,8 @@ final class BirdScene: SKScene {
         for node in trickNodes.values { node.removeFromParent() }
         trickNodes.removeAll()
         stripLayer.removeAllChildren()
+        held = nil
+        lastTrick.clear()
         windowNode.isHidden = true
         sillNode.isHidden = true
         feeder.isHidden = true
@@ -329,7 +351,7 @@ final class BirdScene: SKScene {
             seatNodes[seat] = nil
         }
         let names = SeatInfo.names(model.room)
-        let maxTag = layout.mode == .tv ? 360 : max(layout.catSide * 1.9, 120)
+        let maxTag = layout.maxTag
         for (i, seat) in seats.enumerated() {
             let view = model.room.seats[safe: seat]
             let catIndex = SeatInfo.catIndex(view)
@@ -355,8 +377,40 @@ final class BirdScene: SKScene {
                 partner: partner, bot: view?.kind == .bot, left: view?.isTakenOver ?? false, presence: view?.presence,
                 maxTagWidth: min(maxTag, size.width / 2 - 12, edges.left + edges.right),
                 textScale: layout.mode == .tv ? 2.4 : (layout.roomy ? textScale * 1.35 : textScale), edges: edges,
+                signEdges: layout.mode == .table ? layout.signRoom(at: i, signHeight: layout.catSide * 0.6) : nil,
                 minimumText: layout.mode == .tv ? 28 : CardFaceFactory.nameSize)
             if popSigns.contains(seat) { node.popSign(reduceMotion: reduceMotion) }
+        }
+    }
+
+    /// The last trick in the window: the one that rose off the sill, or the server's (this phone
+    /// opened mid hand, or missed it), unless it was put away. Gone when the hand's play ends.
+    private func drawLast(_ layout: BirdLayout, model: BirdTableModel) {
+        let up = layout.lastArea.width > 0 && model.view.phase == .play
+        if model.view.lastTrick != modelLast {
+            modelLast = model.view.lastTrick
+            if let last = modelLast, last != putAway, !lifting { held = last }
+        }
+        if !up { held = nil }
+        guard !lifting, !lastTrick.leaving else { return }
+        guard let held else { return lastTrick.clear() }
+        lastTrick.isHidden = false
+        lastTrick.show(held, layout: layout) { SeatInfo.catIndex(model.room.seats[safe: $0]) }
+    }
+
+    /// Puts the last trick away: it goes to the cat that took it.
+    func putAwayLast() {
+        if lifting { putAwayOnLanding = true }
+        guard let trick = held else { return }
+        held = nil
+        putAway = trick
+        onTipUsed("bird.last")
+        accessibilityVersion += 1
+        guard let layout, !reduceMotion, !lastTrick.isHidden else { return lastTrick.clear() }
+        let to = spot(of: trick.winner) ?? CGPoint(x: layout.hand.midX, y: layout.hand.maxY)
+        lastTrick.leave(to: to, from: CGPoint(x: layout.lastArea.midX, y: layout.lastArea.midY)) { [weak self] in
+            guard let self, let layout = self.layout, let model = self.model else { return }
+            self.drawLast(layout, model: model)
         }
     }
 
@@ -379,6 +433,7 @@ final class BirdScene: SKScene {
                 return n
             }()
             node.texture = BirdCardFactory.shared.face(played.card)
+            node.name = "c\(played.card)"
             node.removeAllActions()
             node.zRotation = 0
             node.setScale(1)
@@ -654,6 +709,10 @@ final class BirdScene: SKScene {
         }
         if !trumpBadge.isHidden { spots["bird.trump"] = viewRect(trumpBadge, trumpBadge.size) }
         if !partnerBadge.isHidden { spots["bird.partner"] = viewRect(partnerBadge, partnerBadge.size) }
+        if held != nil, layout.lastArea.width > 0 {
+            let a = layout.lastArea
+            spots["bird.last"] = CGRect(x: a.minX, y: size.height - a.maxY, width: a.width, height: a.height)
+        }
         guard spots != lastTipSpots else { return }
         lastTipSpots = spots
         onTipSpots(spots)
@@ -666,6 +725,7 @@ final class BirdScene: SKScene {
         guard let model, let seat = shownSeat, model.playable(seat).contains(card), let layout,
               let node = handNodes[card], provisional == nil else { return }
         guard store.actBirdwatch(seat: seat, .play(card)) else { return }
+        putAwayLast()
         provisional = card
         lifted = nil
         onTipUsed("bird.play")
@@ -797,6 +857,7 @@ final class BirdScene: SKScene {
             let from: CGPoint = spot(of: seat) ?? CGPoint(x: layout.hand.midX, y: layout.hand.midY)
             let index = trickNodes.count + transients.count
             let node = SKSpriteNode(texture: BirdCardFactory.shared.face(card))
+            node.name = "c\(card)"
             node.size = layout.sillCard
             node.zPosition = Layer.trick.rawValue + CGFloat(index)
             node.position = from
@@ -813,11 +874,23 @@ final class BirdScene: SKScene {
                 await run(.sequence([.scale(to: 1.2, duration: 0.15), .scale(to: 1, duration: 0.15)]), on: node)
             }
             onAnnounce(String(localized: "\(SeatInfo.name(store.room ?? model!.room, seat)) is the partner", comment: "Birdwatch VoiceOver: the partner is known"))
-        case .trick(let winner, _, let points):
+        case .trick(let winner, let played, let points):
             await wait(reduceMotion ? 0.3 : 0.6)
             let cards = Array(trickNodes.values) + transients.compactMap { $0 as? SKSpriteNode }
             let mine = provisional.flatMap { handNodes[$0] }
             let to = spot(of: winner) ?? CGPoint(x: layout.hand.midX, y: layout.hand.maxY)
+            // Into the window, unless the hand's play just ended (its summary is next).
+            let next = store.room?.birdwatch
+            let handDone = next.map { $0.phase != .play || $0.handCounts.allSatisfy { $0 == 0 } } ?? false
+            if layout.lastArea.width > 0, !handDone {
+                if held != nil {
+                    putAwayLast()
+                    await wait(0.28)
+                }
+                await lift(BirdLastTrick(cards: played, winner: winner), nodes: cards + [mine].compactMap { $0 }, layout: layout)
+                if points > 0 { floatPoints(points, at: to) }
+                return
+            }
             let sweep = SKAction.group([.move(to: to, duration: 0.3).eased(.easeIn), .scale(to: 0.25, duration: 0.3)])
             for node in cards + [mine].compactMap({ $0 }) { node.run(sweep, withKey: "sweep") }
             if points > 0 { floatPoints(points, at: to) }
@@ -831,6 +904,40 @@ final class BirdScene: SKScene {
                 reportedOver = true
                 onGameOver(winners)
             }
+        }
+    }
+
+    /// A finished trick rises off the sill into the window, smaller, in play order; then the plate
+    /// and the faces come up around it and the sill's cards go.
+    private func lift(_ trick: BirdLastTrick, nodes: [SKSpriteNode], layout: BirdLayout) async {
+        lifting = true
+        putAwayOnLanding = false
+        let spots = lastTrick.cardSpots(trick, layout: layout)
+        for (i, played) in trick.cards.enumerated() {
+            let mine = played.card == provisional ? handNodes[played.card] : nil
+            guard let node = mine ?? nodes.first(where: { $0.name == "c\(played.card)" }), i < spots.count else { continue }
+            node.removeAllActions()
+            node.zPosition = Layer.trick.rawValue + CGFloat(i)
+            let scale = node.xScale * layout.lastCard.width / max(node.frame.width, 1)
+            if reduceMotion {
+                node.isHidden = true
+            } else {
+                node.run(.group([.move(to: spots[i], duration: 0.34).eased(.easeInEaseOut), .scale(to: scale, duration: 0.34)]), withKey: "lift")
+            }
+        }
+        if !reduceMotion { await wait(0.36) }
+        lifting = false
+        held = trick
+        guard let model else { return }
+        lastTrick.alpha = reduceMotion ? 1 : 0
+        drawLast(layout, model: model)
+        accessibilityVersion += 1
+        publishTipSpots(layout, model: model)
+        if !reduceMotion { await run(.fadeIn(withDuration: 0.14), on: lastTrick) }
+        for node in nodes { node.isHidden = true }
+        if putAwayOnLanding {
+            putAwayOnLanding = false
+            putAwayLast()
         }
     }
 

@@ -26,6 +26,8 @@ extension DemoFixtures {
         case between
         /// Between hands, Friesen: I shot the moon.
         case moon
+        /// Six players, Friesen, mid hand: the last trick up in the window, three cards on the sill, my move.
+        case sixPlay = "six-play"
         /// Game over.
         case over
         /// Two seats on this phone: the curtain is up for seat 0.
@@ -94,7 +96,9 @@ extension DemoFixtures {
                 handCounts: mineToPlay ? [7, 6, 6, 6] : [7, 7, 7, 7], hands: [0: hand], bids: [85, nil, nil, 75],
                 passed: [false, true, true, true], high: BirdHigh(seat: 0, amount: 85), trump: fe,
                 trick: mineToPlay ? trick : [], leader: 1,
-                lastTrick: BirdLastTrick(cards: [BirdTrickCard(seat: 0, card: id(m, 5)), BirdTrickCard(seat: 1, card: id(m, 14))], winner: 1),
+                // Otis led bells; Leo's 14 took them (the last trick, up in the window).
+                lastTrick: BirdLastTrick(cards: [BirdTrickCard(seat: 3, card: id(b, 9)), BirdTrickCard(seat: 0, card: id(b, 11)),
+                                                 BirdTrickCard(seat: 1, card: id(b, 14)), BirdTrickCard(seat: 2, card: id(b, 6))], winner: 1),
                 played: [id(m, 5), id(m, 14), id(m, 6), id(m, 7), id(b, 11), id(b, 6), id(b, 9), id(b, 14)] + (mineToPlay ? trick.map(\.card) : []),
                 points: [0, 20, 0, 10], tricks: [0, 1, 0, 1],
                 playable: mineToPlay ? [id(f, 9), id(f, 14), BirdCard.birdID] : nil, putBack: nest)
@@ -127,6 +131,21 @@ extension DemoFixtures {
                 phase: .bidding, hand: 4, dealer: 4, turn: 0, handCounts: [9, 9, 9, 9, 9, 9], hands: [0: six],
                 bids: [nil, nil, nil, nil, nil, 90], passed: [false, false, false, false, false, false], high: BirdHigh(seat: 5, amount: 90),
                 bidRange: BirdBidRange(min: 95, max: 180, moon: true))
+        case .sixPlay:
+            options = RoomOptions(rules: .friesen)
+            seats = birdSeats(6)
+            let hand = [id(f, 2), id(f, 11), id(m, 1), id(m, 4), id(fe, 13), id(b, 1), BirdCard.birdID]
+            let last = [3, 4, 5, 0, 1, 2].enumerated().map { i, seat in
+                BirdTrickCard(seat: seat, card: [id(m, 14), id(m, 6), id(m, 10), id(m, 9), id(fe, 5), id(m, 12)][i])
+            }
+            let trick = [BirdTrickCard(seat: 3, card: id(f, 13)), BirdTrickCard(seat: 4, card: id(f, 5)), BirdTrickCard(seat: 5, card: id(f, 9))]
+            view = BirdView(
+                rules: .friesen, seats: 6, target: 500, maxBid: 180, nestSize: 3, teams: birdTeams(6), scores: [210, 145, 95],
+                phase: .play, hand: 4, dealer: 4, turn: 0, handCounts: [7, 7, 7, 6, 6, 6], hands: [0: hand],
+                bids: [nil, 120, nil, nil, nil, nil], passed: [true, false, true, true, true, true], high: BirdHigh(seat: 1, amount: 120),
+                trump: fe, trick: trick, leader: 3, lastTrick: BirdLastTrick(cards: last, winner: 1),
+                played: last.map(\.card) + trick.map(\.card), points: [0, 35, 0, 0, 0, 0], tricks: [0, 1, 0, 1, 0, 0],
+                playable: [id(f, 2), id(f, 11)])
         case .moon:
             options = RoomOptions(rules: .friesen)
             let result = BirdHandResult(hand: 2, bidder: 0, bid: 180, trump: fe, made: true, moon: true, taken: [180, 0], change: [360, 0], totals: [455, 75])

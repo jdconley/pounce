@@ -46,6 +46,8 @@ export type BwPublicProps = {
   /** A TV: bigger words, no buttons. */
   tv?: boolean;
   hand?: BwHand;
+  /** A finished trick stays in sight (bw-last.tsx draws it) instead of sweeping to its winner. */
+  keepTrick?: boolean;
   children?: ComponentChildren;
 };
 
@@ -88,7 +90,7 @@ export function BwPublic(props: BwPublicProps) {
             if (!props.hand?.poses.has(`c${ev.card}`)) motion.spawnFrom(`c${ev.card}`, fromSeat(ev.seat));
             sound("flip", 0.6);
           } else if (ev.kind === "trick") {
-            setSweep({ key: performance.now(), winner: ev.winner, cards: ev.cards });
+            if (!props.keepTrick) setSweep({ key: performance.now(), winner: ev.winner, cards: ev.cards });
             sound(ev.points > 0 ? "sparkle" : "whoosh", 0.6);
             if (haptics) buzz("drop");
           } else if (ev.kind === "bid") {
@@ -108,7 +110,7 @@ export function BwPublic(props: BwPublicProps) {
           }
         },
       }),
-    [store, motion, L, sounds, haptics, props.hand],
+    [store, motion, L, sounds, haptics, props.hand, props.keepTrick],
   );
 
   // The trick's cards on the sill, then the hand's.

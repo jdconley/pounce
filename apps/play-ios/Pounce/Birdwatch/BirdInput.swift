@@ -3,8 +3,8 @@ import SpriteKit
 
 /// Birdwatch's touches (design §5.2): tap a card to lift it and tap it again to play it, or drag
 /// it onto the sill. While the bid winner puts cards back, a tap marks or unmarks a card. A card
-/// the server's `playable` leaves out wiggles and plays nothing. The paw opens the menu and the
-/// score strip opens the score sheet. A TV takes no touches.
+/// the server's `playable` leaves out wiggles and plays nothing. The paw opens the menu, the
+/// score strip opens the score sheet, and a tap on the last trick puts it away. A TV takes no touches.
 extension BirdScene {
     #if os(iOS)
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
@@ -34,6 +34,12 @@ extension BirdScene {
         return stripFrames.reduce(first) { $0.union($1) }.insetBy(dx: 0, dy: -4)
     }
 
+    /// The last trick's plate, while it is up.
+    var lastHit: CGRect {
+        guard held != nil, !lastTrick.isHidden, !lastTrick.leaving, let layout else { return .null }
+        return layout.lastArea.insetBy(dx: -4, dy: -4)
+    }
+
     /// The hand card under `point`, topmost first.
     func card(at point: CGPoint) -> BirdCardID? {
         handShown.reversed().first { card in
@@ -50,6 +56,10 @@ extension BirdScene {
         }
         if stripHit.contains(point) {
             press = Press(start: point, onStrip: true)
+            return
+        }
+        if lastHit.contains(point) {
+            press = Press(start: point, onLast: true)
             return
         }
         press = Press(card: card(at: point), start: point)
@@ -76,6 +86,10 @@ extension BirdScene {
         }
         if press.onStrip {
             if stripHit.contains(point) { onScores() }
+            return
+        }
+        if press.onLast {
+            if lastHit.contains(point) { putAwayLast() }
             return
         }
         guard let card = press.card, let model, let seat = shownSeat else {

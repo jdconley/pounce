@@ -73,6 +73,18 @@ extension BirdScene {
                 ? String(localized: "Sill, empty", comment: "Birdwatch VoiceOver: no cards played this trick")
                 : String(localized: "Sill: \(trick.joined(separator: "; "))", comment: "Birdwatch VoiceOver: the cards on the sill")
             element("bird.sill", sill, frame: layout.sill.insetBy(dx: layout.sill.width * 0.2, dy: layout.sill.height * 0.25))
+            if let last = held, layout.lastArea.width > 0 {
+                let cards = last.cards.map { played in
+                    String(localized: "\(BirdTableModel.label(played.card)) from \(names[safe: played.seat] ?? "")",
+                           comment: "Birdwatch VoiceOver: one card on the sill and who played it")
+                }
+                let who = names[safe: last.winner] ?? ""
+                element("bird.last", String(localized: "Last trick, \(who) took it: \(cards.joined(separator: "; "))",
+                                            comment: "Birdwatch VoiceOver: the finished trick up in the window"),
+                        frame: layout.lastArea,
+                        hint: String(localized: "Puts it away", comment: "Birdwatch VoiceOver hint: the last trick"),
+                        traits: .button) { [weak self] in self?.putAwayLast() }
+            }
             if let trump = model.view.trump {
                 element("bird.trump", String(localized: "Trump: \(BirdTableModel.suitName(trump))", comment: "Birdwatch VoiceOver: the trump badge"),
                         frame: CGRect(x: layout.trumpBadge.x - 24, y: layout.trumpBadge.y - 24, width: 48, height: 48))

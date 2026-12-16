@@ -144,6 +144,7 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
     case birdDimmed = "ui.bird.dimmed"
     case birdTrump = "ui.bird.trump"
     case birdPartner = "ui.bird.partner"
+    case birdLast = "ui.bird.last"
     // Toy Tumble's table (design §5.8): the controls, then tricks and junk when they first come
     case tumbleDrag = "ui.tumble.drag"
     case tumbleTap = "ui.tumble.tap"
@@ -216,6 +217,8 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
         case .birdDimmed: r(.birdwatch, "bird.dimmed", 95, learnedBy: ["bird.play"])
         case .birdTrump: r(.birdwatch, "bird.trump", 85)
         case .birdPartner: r(.birdwatch, "bird.partner", 100)
+        // The first finished trick, up in the window: putting it away (playing, or a tap) learns it.
+        case .birdLast: r(.birdwatch, "bird.last", 88)
         // Toy Tumble's table, one at a time: drag, tap, flick (each learned by doing it), then
         // the tray when a trick is first pocketed, and the meter when junk first waits.
         case .tumbleDrag: r(.tumble, "tumble.box", 90, learnedBy: ["tumble.move"])

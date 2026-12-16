@@ -11,9 +11,10 @@ import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { buzz } from "../lib/haptics";
 import { reducedMotion } from "../lib/settings";
 import { play } from "../lib/sound";
-import { learnTip, Tip, tipLearned, useMedia, useSize } from "../ui/common";
+import { learnTip, Tip, tipLearned, useMedia, useSize, useTipsVersion } from "../ui/common";
 
 import { BirdFace } from "./bw-faces";
+import { LastTrickLayer, useLastTrick } from "./bw-last";
 import { bwLayout } from "./bw-layout";
 import { cardLabel, isSecretPartner, othersInOrder, seatOnShow, sortHand, stepFor, suggestTrump, type BwStep, type CardId, type Suit } from "./bw-model";
 import { BidPanel, HandSummaryCard, NestBar, PartnerPicker, ScoreSheet, TrumpPicker, useBidAmount } from "./bw-panels";
@@ -95,6 +96,16 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
     [size.width, size.height, insets, perspective, v.seats, hand.length, props.cards],
   );
 
+  // The last trick stays in the sky over the sill until this device plays (a phone's or a laptop's
+  // table with room for it; a TV, the Cards view and a table with no sky sweep it to its winner).
+  const keepTrick = !props.cards && L.last !== null;
+  const lastTrick = useLastTrick(store, room, v, keepTrick);
+  const putLastAway = () => {
+    if (!lastTrick.shown) return;
+    learnTip("bw.last");
+    lastTrick.putAway();
+  };
+
   // Your move: a tick and a buzz.
   useEffect(
     () =>
@@ -130,6 +141,7 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
     if (step === "play" && !choosing) return;
     if (step !== "play" || busy || !playable.has(c)) return nope(els.current.get(`c${c}`));
     learnTip("bw.follow");
+    putLastAway();
     setLifted(null);
     setHeld(c);
     act({ type: "play", card: c });
@@ -258,6 +270,17 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
 
   const fineMouse = useMedia("(hover: hover) and (pointer: fine)");
   const secret = isSecretPartner(v, seat, showHand);
+  // One tip at a time: each in its turn, the last trick's when no other is up.
+  useTipsVersion();
+  const tips = {
+    bid: step === "bid" && !busy,
+    trump: step === "play" && v.trump !== null && tipLearned("bw.bid") && !tipLearned("bw.follow"),
+    follow: choosing && playable.size < hand.length && tipLearned("bw.trump"),
+    partner: secret,
+    keys: fineMouse && choosing && tipLearned("bw.follow") && !busy,
+  };
+  const tipUp = (Object.keys(tips) as (keyof typeof tips)[]).some((id) => tips[id] && !tipLearned(`bw.${id}`));
+  const lastTip = lastTrick.shown !== null && curtainSeat === null && !tipUp;
   const cue = step === "play" ? (v.trick.length === 0 ? "Your lead" : "Your turn") : step === "wait" ? waitWords(room, v) : "";
 
   const renderCard = (id: CardId, p: Pose, ref: (el: HTMLElement | null) => void) => {
@@ -297,12 +320,30 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
   };
 
   const panel = L.panel;
+  // The last trick in the band over the hand: the pill's row moves clear of its plate, all through
+  // the play (so it doesn't jump each trick).
+  const cueY = L.last?.cueY;
+  const cueShift = cueY === undefined || v.phase !== "play" ? 0 : cueY - (panel.y + panel.h / 2);
+  const markInRow = secret && cueY !== undefined && v.phase === "play";
   const panelStyle = { transform: `translate3d(${panel.x}px, ${panel.y}px, 0)`, width: `${panel.w}px`, height: `${panel.h}px` };
 
   return (
     <>
       <div class={`bw-table ${L.landscape ? "landscape" : ""} ${props.cards ? "cards-view" : ""} ${myTurn ? "my-turn" : ""} ${choosing ? "choosing" : ""}`} ref={rootRef} style={bwStyle(L)}>
-        <BwPublic store={store} room={room} layout={L} motion={motion} sounds={sounds} onStrip={() => setSheet(true)} hand={{ poses, els: els.current, render: renderCard }}>
+        <BwPublic store={store} room={room} layout={L} motion={motion} sounds={sounds} onStrip={() => setSheet(true)} hand={{ poses, els: els.current, render: renderCard }} keepTrick={keepTrick}>
+          {keepTrick ? (
+            <LastTrickLayer
+              state={lastTrick}
+              L={L}
+              room={room}
+              v={v}
+              onPutAway={() => {
+                play("tick", 0.3);
+                buzz("tap");
+                putLastAway();
+              }}
+            />
+          ) : null}
           <div class="bw-hand-zone" id="bw-hand" style={{ transform: `translate3d(${L.handRect.x}px, ${L.handRect.y}px, 0)`, width: `${L.handRect.w}px`, height: `${L.handRect.h}px` }} />
 
           <div class="bw-panel" style={panelStyle}>
@@ -312,14 +353,25 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
               <NestBar need={v.nestSize} chosen={chosen.length} onDone={nestDone} busy={busy} />
             ) : step === "trump" ? (
               <TrumpPicker suggest={suggestTrump(serverHand, v.rules)} onPick={pickTrump} busy={busy} keys={fineMouse} />
-            ) : cue ? (
-              <p class={`cue bw-cue ${step === "play" ? "mine" : ""}`} aria-live="polite">
-                {cue}
-              </p>
+            ) : cue || markInRow ? (
+              // With the last trick in this band, the pill keeps a row of its own over or under it
+              // (and the secret partner's mark joins it there, off the plate).
+              <div class="bw-cue-row" style={cueShift ? { transform: `translateY(${cueShift.toFixed(1)}px)` } : undefined}>
+                {markInRow ? (
+                  <span class="bw-partner-mark" id="bw-partner-mark">
+                    Secret partner
+                  </span>
+                ) : null}
+                {cue ? (
+                  <p class={`cue bw-cue ${step === "play" ? "mine" : ""}`} aria-live="polite">
+                    {cue}
+                  </p>
+                ) : null}
+              </div>
             ) : null}
           </div>
 
-          {secret ? (
+          {secret && !markInRow ? (
             <span class="bw-partner-mark" id="bw-partner-mark" style={{ transform: `translate3d(${L.handRect.x + 4}px, ${L.handRect.y - 30}px, 0)` }}>
               Secret partner
             </span>
@@ -344,11 +396,12 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
             <Curtain name={seatName(room.seats[curtainSeat])} cat={room.seats[curtainSeat]?.person?.cat ?? 0} onReveal={() => setRevealed({ seat: curtainSeat, hand: v.hand })} />
           ) : null}
 
-          <Tip id="bw.bid" anchor="bw-bid-sign" text="Bid on the points your side will take." show={step === "bid" && !busy} place="above" />
-          <Tip id="bw.trump" anchor="bw-trump" text="Trump beats every other suit." show={step === "play" && v.trump !== null && tipLearned("bw.bid") && !tipLearned("bw.follow")} />
-          <Tip id="bw.follow" anchor="bw-hand" text="Follow the suit led. Dim cards can't play." show={choosing && playable.size < hand.length && tipLearned("bw.trump")} place="above" />
-          <Tip id="bw.partner" anchor="bw-partner-mark" text="You hold the called card. Help the bidder." show={secret} place="above" />
-          <Tip id="bw.keys" anchor="bw-hand" text="Keys: arrows pick, Enter plays." show={fineMouse && choosing && tipLearned("bw.follow") && !busy} place="above" />
+          <Tip id="bw.bid" anchor="bw-bid-sign" text="Bid on the points your side will take." show={tips.bid} place="above" />
+          <Tip id="bw.trump" anchor="bw-trump" text="Trump beats every other suit." show={tips.trump} />
+          <Tip id="bw.follow" anchor="bw-hand" text="Follow the suit led. Dim cards can't play." show={tips.follow} place="above" />
+          <Tip id="bw.partner" anchor="bw-partner-mark" text="You hold the called card. Help the bidder." show={tips.partner} place="above" />
+          <Tip id="bw.keys" anchor="bw-hand" text="Keys: arrows pick, Enter plays." show={tips.keys} place="above" />
+          <Tip id="bw.last" anchor="bw-last" text="The last trick stays here until you play." show={lastTip} />
         </BwPublic>
       </div>
       {/* Outside the table's own layers, so nothing on the table (the hand's summary) covers it. */}

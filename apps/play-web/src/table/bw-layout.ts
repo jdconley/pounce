@@ -56,6 +56,29 @@ export type BwLayout = {
   /** TV only: the menu's corner. On a phone, the paw's (top right). */
   menu: Rect;
   centre: { x: number; y: number };
+  /**
+   * Where the last trick waits after it leaves the sill (a phone's or a laptop's table only): a
+   * row of its cards in the clearest part of the sky, clear of every cat and of the sill. Null on
+   * a TV, in the Cards view, and where the sky has no room for it (the trick then sweeps to its
+   * winner).
+   */
+  last: BwLast | null;
+};
+
+export type BwLast = {
+  /** The plate behind the row: one button round the cards and their faces. */
+  plate: Rect;
+  /** A card's size on it, and its scale of the hand's card. */
+  w: number;
+  h: number;
+  scale: number;
+  /** From one card's left edge to the next's (play order, left to right). */
+  step: number;
+  /** A cat's face over its card, across; the winner's card and face sit `lift` higher. */
+  face: number;
+  lift: number;
+  /** In the band over the hand: where the turn pill's middle sits, clear of the plate. */
+  cueY?: number;
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
@@ -192,6 +215,199 @@ function slotsFor(sill: Rect, seats: { seat: number; angle: number }[], cw: numb
   return out;
 }
 
+/** Room round the last trick's row and its faces, inside its plate. */
+export const LAST_PAD = 6;
+/** Cards side by side, a little apart; or, where that leaves them small, overlapped this much (every numeral and toy still shows). */
+const LAST_APART = 1.06;
+const LAST_OVER = 0.62;
+/** A face is this many card widths across, and overlaps its card's top by this much of itself. */
+const LAST_FACE = 0.5;
+const LAST_FACE_OVER = 0.15;
+/** The winner's card (and its face) sits this much of a card's height above the rest. */
+const LAST_LIFT = 0.08;
+/** Narrower than this, a card's numeral is hard to read: no plate then (the trick sweeps to its winner). */
+const LAST_MIN_W = 26;
+// Inside the window's white frame; a gap under or over what the plate keeps clear of, a little
+// one beside it (`clear` already has a margin round each), and one over the sill.
+const FRAME = 14;
+const GAP = 6;
+const SIDE = 6;
+const OVER_SILL = 10;
+const BESIDE_SILL = 10;
+
+/**
+ * The last trick's `i`th card (in play order, left to right), lifted if it took the trick: its
+ * pose (drawn over the ones before it) and its cat's face's centre, over its top edge.
+ */
+export function lastSpot(last: BwLast, cw: number, ch: number, i: number, won: boolean): { pose: Pose; face: { x: number; y: number } } {
+  const x = last.plate.x + LAST_PAD + i * last.step + last.w / 2;
+  const top = last.plate.y + last.plate.h - LAST_PAD - last.h - (won ? last.lift : 0);
+  return {
+    pose: { x: x - cw / 2, y: top + last.h / 2 - ch / 2, r: 0, s: last.scale, z: 10 + i },
+    face: { x, y: top - last.face * (0.5 - LAST_FACE_OVER) },
+  };
+}
+
+/** The top of a card at `p` (the hand's), turned. */
+const turnedTop = (p: Pose, cw: number, ch: number): number => {
+  const a = (Math.abs(p.r ?? 0) * Math.PI) / 180;
+  const s = p.s ?? 1;
+  return p.y + ch / 2 - (cw * s * Math.sin(a) + ch * s * Math.cos(a)) / 2;
+};
+
+/** Rects overlap (touching is not overlapping). */
+const meets = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** How the last trick's row is sized for `count` cards: no card wider than `maxCard`. */
+function rows(count: number, cw: number, ch: number, maxCard: number) {
+  const pad = LAST_PAD;
+  const n = count - 1;
+  // A card, the winner's lift and the face over it, in card widths.
+  const tall = (ch / cw) * (1 + LAST_LIFT) + LAST_FACE * (1 - LAST_FACE_OVER);
+  /** The biggest row in `roomW` by `roomH` (inside the plate's padding), and how it scores. */
+  const rowIn = (roomW: number, roomH: number) => {
+    if (roomW <= 0 || roomH <= 0) return null;
+    const apart = Math.min(roomW / (1 + LAST_APART * n), roomH / tall, maxCard);
+    const over = Math.min(roomW / (1 + LAST_OVER * n), roomH / tall, maxCard);
+    const [card, ratio] = apart >= over * 0.9 ? [apart, LAST_APART] : [over, LAST_OVER];
+    const w = Math.floor(card);
+    if (w < LAST_MIN_W) return null;
+    return { w, ratio, score: ratio > 1 ? w : w * 0.9 };
+  };
+  const plateOf = (w: number, ratio: number) => {
+    const h = ch * (w / cw);
+    const face = Math.round(w * LAST_FACE);
+    const lift = Math.round(h * LAST_LIFT);
+    const step = Math.round(w * ratio);
+    return { w, h, face, lift, step, pw: w + step * n + 2 * pad, ph: h + lift + face * (1 - LAST_FACE_OVER) + 2 * pad };
+  };
+  const lastOf = (w: number, ratio: number, at: (pw: number, ph: number) => { x: number; y: number; cueY?: number }): BwLast => {
+    const p = plateOf(w, ratio);
+    const { x, y, cueY } = at(p.pw, p.ph);
+    return { plate: { x, y, w: p.pw, h: p.ph }, w: p.w, h: p.h, scale: w / cw, step: p.step, face: p.face, lift: p.lift, ...(cueY === undefined ? {} : { cueY }) };
+  };
+  return { rowIn, plateOf, lastOf };
+}
+
+/** A row's score: its card's width, a tenth less overlapped (some of each card hides). */
+const lastScore = (l: BwLast): number => (l.step >= l.w ? l.w : l.w * 0.9);
+
+/** The turn pill's row, kept clear when the plate shares the band with it. */
+const PILL_H = 36;
+
+/**
+ * The last trick's plate in the band between the score strip and the hand's cards (`band`),
+ * which holds only the turn pill (its middle at `pillY`). The biggest row that leaves the pill a
+ * row of its own, over it or under it: the pill stays where it is if the plate fits beside its
+ * row, else it moves just enough (`cueY`). Null when the cards would be narrower than LAST_MIN_W.
+ */
+export function lastInBand(band: Rect, pillY: number, count: number, cw: number, ch: number, maxCard: number): BwLast | null {
+  if (count < 2 || band.w <= 0 || maxCard < LAST_MIN_W) return null;
+  const { rowIn, plateOf, lastOf } = rows(count, cw, ch, maxCard);
+  const row = rowIn(band.w - 2 * LAST_PAD, band.h - PILL_H - GAP - 2 * LAST_PAD);
+  if (!row) return null;
+  // Rounding a face, a lift or a step may take a pixel more than the room: a card a pixel narrower then.
+  const fits = (w: number) => {
+    const p = plateOf(w, row.ratio);
+    return p.pw <= band.w && p.ph <= band.h - PILL_H - GAP;
+  };
+  while (row.w >= LAST_MIN_W && !fits(row.w)) row.w -= 1;
+  if (row.w < LAST_MIN_W) return null;
+  const half = PILL_H / 2;
+  const bottom = band.y + band.h;
+  return lastOf(row.w, row.ratio, (pw, ph) => {
+    // The pill's middle, under the plate or over it: as near where it is as the plate allows.
+    const under = band.y + ph + GAP + half <= bottom - half ? clamp(pillY, band.y + ph + GAP + half, bottom - half) : null;
+    const over = band.y + half <= bottom - ph - GAP - half ? clamp(pillY, band.y + half, bottom - ph - GAP - half) : null;
+    const plateOver = under !== null && (over === null || Math.abs(under - pillY) <= Math.abs(over - pillY));
+    const cue = (plateOver ? under : over) ?? bottom - half;
+    // The plate in the middle of the room the pill leaves it.
+    const [top, end] = plateOver ? [band.y, cue - half - GAP] : [cue + half + GAP, bottom];
+    return { x: band.x + (band.w - pw) / 2, y: top + (end - top - ph) / 2, cueY: cue };
+  });
+}
+
+/**
+ * The last trick's plate: the biggest row of `count` cards (each under its cat's face, the
+ * winner's lifted) that fits a clear part of the window's sky, no card wider than `maxCard`.
+ * Cards sit side by side where that fits, else overlapped; an overlapped row counts as a tenth
+ * smaller, so side by side wins a near tie. Centred over the sill where it fits at its biggest
+ * there, in a band between the window's top or a cat's tag and the sill or a cat's top; else in
+ * any rect of sky (a wide window's, beside its top cat or beside the sill). It keeps clear of
+ * everything in `clear` (each cat, its count, name and sign; the paw; the trump badge) and of
+ * the sill. Null when the cards would be narrower than LAST_MIN_W.
+ */
+export function lastTrickPlace(window: Rect, sill: Rect, clear: Rect[], count: number, cw: number, ch: number, maxCard: number): BwLast | null {
+  if (count < 2 || window.w <= 0 || sill.w <= 0 || maxCard < LAST_MIN_W) return null;
+  const pad = LAST_PAD;
+  const inner = { left: window.x + FRAME, right: window.x + window.w - FRAME, top: window.y + FRAME, bottom: window.y + window.h - FRAME };
+  const cx = sill.x + sill.w / 2;
+  const { rowIn, plateOf, lastOf } = rows(count, cw, ch, maxCard);
+  let best: { score: number; last: BwLast; far: number } | null = null;
+
+  // Centred over the sill: a band from the window's top (or under a cat's tag) down to the sill
+  // (or over a cat), as wide as the cats in it leave either side of the centre.
+  const floor = sill.y - OVER_SILL;
+  const bottoms = [floor, ...clear.map((r) => r.y - GAP).filter((y) => y > inner.top && y < floor).sort((a, b) => b - a)];
+  const tops = [inner.top, ...clear.map((r) => r.y + r.h + GAP).filter((y) => y > inner.top && y < floor).sort((a, b) => a - b)];
+  for (const b of bottoms)
+    for (const t of tops) {
+      if (b - t <= 40) continue;
+      let half = Math.min(cx - inner.left, inner.right - cx);
+      for (const r of clear) {
+        if (r.y >= b || r.y + r.h <= t) continue;
+        if (r.x <= cx && r.x + r.w >= cx) {
+          half = 0;
+          break;
+        }
+        half = Math.min(half, r.x > cx ? r.x - cx - SIDE : cx - (r.x + r.w) - SIDE);
+      }
+      const row = rowIn(2 * half - 2 * pad, b - t - 2 * pad);
+      if (!row || (best && row.score <= best.score + 0.5)) continue;
+      best = { score: row.score, far: 0, last: lastOf(row.w, row.ratio, (pw, ph) => ({ x: Math.round(cx - pw / 2), y: Math.round((t + b) / 2 - ph / 2) })) };
+    }
+
+  // Anywhere else in the sky (beside the sill too), only where a bigger row fits than centred.
+  const walls = [...clear, { x: sill.x - BESIDE_SILL, y: sill.y - OVER_SILL + GAP, w: sill.w + 2 * BESIDE_SILL, h: sill.h + OVER_SILL }];
+  const xs1 = [inner.left, ...walls.map((r) => r.x + r.w + SIDE)].filter((x) => x >= inner.left && x < inner.right);
+  const xs2 = [inner.right, ...walls.map((r) => r.x - SIDE)].filter((x) => x > inner.left && x <= inner.right);
+  const ys1 = [inner.top, ...walls.map((r) => r.y + r.h + GAP)].filter((y) => y >= inner.top && y < inner.bottom);
+  const ys2 = [inner.bottom, ...walls.map((r) => r.y - GAP)].filter((y) => y > inner.top && y <= inner.bottom);
+  const centred = best?.score ?? 0;
+  for (const x1 of xs1)
+    for (const x2 of xs2) {
+      if (x2 - x1 <= 2 * pad + LAST_MIN_W) continue;
+      for (const y1 of ys1)
+        for (const y2 of ys2) {
+          if (y2 - y1 <= 40) continue;
+          const room = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+          const row = rowIn(room.w - 2 * pad, room.h - 2 * pad);
+          if (!row || row.score <= centred + 0.5 || (best && row.score < best.score - 0.001)) continue;
+          if (walls.some((r) => meets(r, room))) continue;
+          // As near the sill's middle as the room allows, half way down it.
+          const p = plateOf(row.w, row.ratio);
+          const x = Math.round(clamp(cx - p.pw / 2, room.x, room.x + room.w - p.pw));
+          const y = Math.round(room.y + (room.h - p.ph) / 2);
+          const far = Math.hypot(x + p.pw / 2 - cx, y + p.ph / 2 - sill.y);
+          if (best && row.score <= best.score + 0.5 && far >= best.far) continue;
+          best = { score: row.score, far, last: lastOf(row.w, row.ratio, () => ({ x, y })) };
+        }
+    }
+  return best?.last ?? null;
+}
+
+/** What the last trick keeps clear of: each cat with its name, count, bid sign and turn glow; the paw; the trump badge's glow. */
+function lastTrickClear(seatRects: Iterable<Rect>, avatar: number, menu: Rect, trump: Rect): Rect[] {
+  const out: Rect[] = [];
+  for (const r of seatRects) {
+    const up = Math.max(10, avatar * 0.18);
+    out.push({ x: r.x - 4, y: r.y - up, w: r.w + 8, h: r.h + up + 4 });
+  }
+  out.push({ x: menu.x - 4, y: menu.y - 4, w: menu.w + 8, h: menu.h + 8 });
+  out.push({ x: trump.x - 8, y: trump.y - 8, w: trump.w + 16, h: trump.h + 16 });
+  return out;
+}
+
 export function bwLayout(input: BwInput): BwLayout {
   if (input.tv) return tvBird(input);
   // A wide screen gets a table no wider than it needs, centred, the room on either side.
@@ -254,6 +470,18 @@ function phoneOn(input: BwInput): BwLayout {
   const slots = slotsFor(sill, slotSeats, cw, ch, sillScale);
   const badge = Math.round(clamp(Math.min(sill.w, sill.h) * 0.3, 40, 64));
   const trump = { x: sill.x + 4, y: sill.y + 4, w: badge, h: badge };
+  const menu = { x: W - insets.right - 52, y: insets.top, w: 52, h: 52 };
+  // The last trick waits in the sky in whatever room the rest leaves it, its cards no bigger than
+  // 0.85 of the sill's: nothing else moves or shrinks for it.
+  const maxCard = cw * sillScale * 0.85;
+  const sky = lastTrickPlace(window, sill, lastTrickClear(seatRects.values(), avatar, menu, trump), slotSeats.length, cw, ch, maxCard);
+  // Or in the band between the strip and the hand's cards, which holds only the turn pill (in the
+  // panel's middle): wherever its row is bigger; the sky's on a tie.
+  const cardsTop = hand.length ? Math.min(...hand.map((p) => turnedTop(p, cw, ch))) : handRect.y + ch * 0.2 + 6;
+  const bandTop = strip.y + strip.h + GAP;
+  const band = { x: panel.x, y: bandTop, w: panel.w, h: cardsTop - GAP - bandTop };
+  const below = lastInBand(band, panel.y + panel.h / 2, slotSeats.length, cw, ch, maxCard);
+  const last = below && (!sky || lastScore(below) > lastScore(sky) + 0.5) ? below : sky;
   const banner = { x: panel.x, y: panel.y, w: panel.w, h: 40 };
 
   return {
@@ -275,8 +503,9 @@ function phoneOn(input: BwInput): BwLayout {
     handRect,
     banner,
     bannerRoom: banner,
-    menu: { x: W - insets.right - 52, y: insets.top, w: 52, h: 52 },
+    menu,
     centre: { x: sill.x + sill.w / 2, y: sill.y + sill.h / 2 },
+    last,
   };
 }
 
@@ -326,6 +555,7 @@ function cardsOn(input: BwInput): BwLayout {
     bannerRoom: { x: panel.x, y: panel.y, w: panel.w, h: 40 },
     menu: { x: W - insets.right - 52, y: insets.top, w: 52, h: 52 },
     centre: { x: W / 2, y: panel.y + panel.h / 2 },
+    last: null,
   };
 }
 
@@ -348,6 +578,7 @@ function shift(L: BwLayout, dx: number): BwLayout {
     bannerRoom: p(L.bannerRoom),
     menu: p(L.menu),
     centre: p(L.centre),
+    last: L.last ? { ...L.last, plate: p(L.last.plate) } : null,
   };
 }
 
@@ -411,5 +642,6 @@ function tvBird(input: BwInput): BwLayout {
     bannerRoom: box(bannerRoomOf(banner)),
     menu: box(TV_MENU),
     centre: at(c),
+    last: null,
   };
 }

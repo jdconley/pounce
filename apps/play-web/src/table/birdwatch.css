@@ -225,6 +225,111 @@
   left: 0;
 }
 
+/* The last trick (bw-last.tsx): a row of its cards in the sky, each under its cat's face, on a
+   plate the sill's colour, under the cats and the cards in play. The plate is the button that
+   puts it away. */
+.bw-last-layer {
+  inset: 0;
+  z-index: 9;
+  pointer-events: none;
+}
+
+.bw-last {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Fading as it goes: one layer, so no card shows through another (AGENTS.md). */
+.bw-last.leaving {
+  will-change: opacity;
+}
+
+.bw-last > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.bw-last-plate {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(58, 24, 120, 0.92), rgba(42, 15, 92, 0.92) 70%, rgba(27, 11, 58, 0.92));
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.16), 0 3px 0 var(--ink);
+  cursor: pointer;
+}
+
+.bw-last .bw-last-plate-at {
+  pointer-events: auto;
+}
+
+.bw-last.leaving .bw-last-plate-at {
+  pointer-events: none;
+}
+
+.bw-last-plate:focus-visible {
+  outline: 4px solid var(--yellow);
+  outline-offset: 2px;
+}
+
+/* The winner's card: a gold ring and glow, as thick as on a big card. */
+.bw-last-card.won .card-inner {
+  border-radius: 12%/9%;
+  box-shadow: 0 0 0 var(--won-ring, 6px) var(--yellow), 0 0 calc(var(--won-ring, 6px) * 4) calc(var(--won-ring, 6px) * 1.2) rgba(255, 210, 31, 0.85);
+}
+
+/* Each card's cat, over its top edge: the seat's cat in its ring colour. Over every card in the
+   row, and no wider than half a card, so no numeral hides under one. */
+.bw-last-faces {
+  z-index: 60;
+  pointer-events: none;
+}
+
+.bw-last-face {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: var(--face);
+  height: var(--face);
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--ring) 60%, white), var(--ring));
+}
+
+.bw-last-face img {
+  position: absolute;
+  inset: 6% 4% 0;
+  width: 92%;
+  height: 94%;
+  object-fit: contain;
+}
+
+/* "+25" over the cat that took the trick, above the cats. */
+.bw-points-at {
+  z-index: 30;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.bw-points {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 900 var(--float, 28px) / 1 var(--round);
+  color: var(--yellow);
+  -webkit-text-stroke: calc(var(--float, 28px) * 0.16) var(--ink);
+  paint-order: stroke fill;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
 /* The hand: a dimmed card is one element under no translucent sibling; it greys its own face. */
 .bw-hand-card.dim .card-inner {
   filter: saturate(0.25) brightness(0.62);
@@ -487,7 +592,24 @@ div.bw-strip {
   pointer-events: auto;
 }
 
+/* The pill's row: moved clear of the last trick's plate when that shares the band with it. */
+.bw-cue-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.bw-cue-row .bw-partner-mark {
+  position: static;
+  flex: none;
+}
+
 .bw-cue {
+  min-width: 0;
   position: static;
   transform: none;
   left: auto !important;

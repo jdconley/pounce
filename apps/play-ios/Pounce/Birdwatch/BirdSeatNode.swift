@@ -54,6 +54,7 @@ final class BirdSeatNode: SKNode {
         name: String, active: Bool, count: Int?, ribbon kind: BirdTableModel.Ribbon?, dealer isDealer: Bool,
         sign next: BirdTableModel.Sign?, partner: Bool, bot: Bool, left: Bool, presence: Presence?, maxTagWidth: CGFloat,
         textScale: CGFloat, edges: (left: CGFloat, right: CGFloat) = (.infinity, .infinity),
+        signEdges: (left: CGFloat, right: CGFloat)? = nil,
         minimumText: CGFloat = CardFaceFactory.nameSize
     ) {
         cat.setActive(active)
@@ -92,7 +93,7 @@ final class BirdSeatNode: SKNode {
             heart.size = CGSize(width: side * 0.4, height: side * 0.4)
             heart.position = CGPoint(x: -side * 0.42, y: side * 0.4)
         }
-        setSign(next, textScale: textScale, edges: edges)
+        setSign(next, textScale: textScale, edges: signEdges ?? edges)
     }
 
     private func setSign(_ next: BirdTableModel.Sign?, textScale: CGFloat, edges: (left: CGFloat, right: CGFloat)) {
