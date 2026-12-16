@@ -203,7 +203,12 @@ final class AppModel {
         #endif
         trophies = TrophyStore(service: trophyService)
         daily = Self.makeDaily(api: api, config: config)
+        #if DEBUG
+        pass = PassStore(service: api, storeKitAtLaunch: !RatingPrompt.isStaged(
+            arguments: CommandLine.arguments, env: ProcessInfo.processInfo.environment))
+        #else
         pass = PassStore(service: api)
+        #endif
         pounces = PounceStore(service: pounceService, file: data.pounces.file, loaded: data.pounces.value)
         #if DEBUG
         let kittenService: any KittenService = Self.debugKittens(arguments: CommandLine.arguments) ?? api
