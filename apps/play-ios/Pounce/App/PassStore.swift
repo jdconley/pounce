@@ -30,20 +30,26 @@ final class PassStore {
 
     @ObservationIgnored private let service: any PassService
     @ObservationIgnored private let defaults: UserDefaults
+    /// False in staged runs (UI tests, demos, screenshots): nothing the app does on its own (the
+    /// transaction listener, preloading products, the entitlement sync) asks StoreKit, whose
+    /// sandbox can ask a simulator with no Apple Account to sign in, over every screen. Opening
+    /// the Pass sheet, buying and restoring still do.
+    @ObservationIgnored private let storeKitAtLaunch: Bool
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
     @ObservationIgnored private var pendingRetry: (@MainActor () async -> Void)?
 
     private static let dismissedDayKey = "pounce.pass.homeNoticeDismissedDay"
 
-    init(service: any PassService, defaults: UserDefaults = .standard) {
+    init(service: any PassService, defaults: UserDefaults = .standard, storeKitAtLaunch: Bool = true) {
         self.service = service
         self.defaults = defaults
+        self.storeKitAtLaunch = storeKitAtLaunch
         self.homeTrialNoticeDismissedDay = defaults.string(forKey: Self.dismissedDayKey)
     }
 
     /// Starts the lifetime StoreKit 2 transaction listener and preloads the 3 products in the background.
     func start(allowSync: @escaping @MainActor () -> Bool) {
-        guard updatesTask == nil else { return }
+        guard storeKitAtLaunch, updatesTask == nil else { return }
         updatesTask = Task { [weak self] in
             for await result in Transaction.updates {
                 guard let self else { return }
@@ -76,7 +82,7 @@ final class PassStore {
         if let fetched = try? await service.fetchPass() {
             view = fetched
         }
-        guard allowSync else { return }
+        guard allowSync, storeKitAtLaunch else { return }
         let (appTx, txJWS) = await Self.collectStoreKitJWS()
         guard appTx != nil || !txJWS.isEmpty || view.familyShared else { return }
         if let synced = try? await service.syncPass(appTransaction: appTx, transactions: txJWS) {

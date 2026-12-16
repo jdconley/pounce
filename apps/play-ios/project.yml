@@ -298,6 +298,9 @@ schemes:
         Pounce: all
     run:
       config: Debug
+      # Pounce Pass from Xcode: StoreKit's local test products, not the sandbox (which asks a
+      # simulator with no Apple Account to sign in).
+      storeKitConfiguration: Config/Pounce.storekit
     test:
       config: Debug
       testPlans:
