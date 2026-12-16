@@ -1,5 +1,6 @@
 import CoreTransferable
 import PounceKit
+import StoreKit
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -19,10 +20,13 @@ struct DailyEndView: View {
     let game: DailyGameInfo
     let result: DailyResult
     let session: DailyRunSession
+    var justFinished = false
     let marks: @Sendable (DailyJSON) -> [[DailyShareMark]]?
 
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
 
     @State private var card: DailyCardImage?
     @State private var cardPreview: Image?
@@ -30,6 +34,10 @@ struct DailyEndView: View {
     private var roomy: Bool { sizeClass == .regular }
     private var share: DailyShare { DailyShare(game: game, result: result, marks: nil) }
     private var sharing: Bool { model.ageBand != .kitten }
+
+    private var ratingMoment: Bool {
+        !AppModel.stagedRun && justFinished && result.outcome.finished && scenePhase == .active && !model.overlayShown
+    }
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
@@ -56,6 +64,14 @@ struct DailyEndView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .task { if sharing { await render() } }
+        .task(id: ratingMoment) {
+            guard ratingMoment else { return }
+            try? await Task.sleep(for: Pace.duration(RatingPrompt.settleDelay))
+            guard !Task.isCancelled, ratingMoment, !AppModel.presentingSomething,
+                  model.shouldAskForRating() else { return }
+            model.noteRatingAsked()
+            requestReview()
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("daily.end")
     }

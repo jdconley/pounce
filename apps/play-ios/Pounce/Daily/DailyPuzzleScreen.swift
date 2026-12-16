@@ -27,6 +27,8 @@ struct DailyPuzzleScreen: View {
     @State private var hints = 0
     @State private var link: DailyLink = .ok
     @State private var result: DailyResult?
+    /// True when the puzzle just ended in this screen (not reopened already finished).
+    @State private var justFinished = false
     /// The run has ended and the board is having its last word (`DailyGameView.endHold`): the
     /// clock stops and give up goes, then the end screen.
     @State private var ending: DailyResult?
@@ -97,7 +99,7 @@ struct DailyPuzzleScreen: View {
             note(String(localized: "No connection.", comment: "Daily puzzle: couldn't reach the server"), retry: true)
         case .playing(let session, let playable):
             if let result {
-                DailyEndView(game: info, result: result, session: session, marks: playable.marks)
+                DailyEndView(game: info, result: result, session: session, justFinished: justFinished, marks: playable.marks)
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             } else {
                 VStack(spacing: 0) {
@@ -314,10 +316,14 @@ struct DailyPuzzleScreen: View {
             try? await Task.sleep(for: Pace.duration(hold))
         }
         result = ended
+        justFinished = true
         ending = nil
         onTV = false
         model.daily.record(ended)
         if ended.outcome.finished {
+            if case .playing(let session, _) = phase {
+                model.noteDailyCompleted(game: game, date: session.start.date)
+            }
             Haptics.shared.success()
             Sound.shared.play(ArtName.Sound.sfxSparkle)
         }

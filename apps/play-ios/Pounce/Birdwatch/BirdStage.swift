@@ -1,4 +1,5 @@
 import PounceKit
+import StoreKit
 import SwiftUI
 
 /// What Birdwatch's scene tells its shell.
@@ -38,6 +39,8 @@ struct BirdStage: View {
     @Environment(Settings.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     let session: RoomSession
     let connection: RoomStore.Connection
 
@@ -50,6 +53,14 @@ struct BirdStage: View {
     @State private var partnerSheet = false
     /// The hand whose summary was tapped away.
     @State private var dismissedHand: Int?
+    @State private var sawLivePlay = false
+
+    private var ratingMoment: Bool {
+        guard !AppModel.stagedRun, events.winners != nil, sawLivePlay, scenePhase == .active,
+              !events.menuOpen, !events.scoresOpen, !partnerSheet, !model.overlayShown,
+              let table, table.view.endReason != .left, !table.mySeats.isEmpty else { return false }
+        return againState == nil || againState == .ask
+    }
 
     private var table: BirdTableModel? { session.store.room.flatMap(BirdTableModel.init(room:)) }
     private var pass: PassAndPlay { session.store.pass }
@@ -215,7 +226,22 @@ struct BirdStage: View {
         .animation(.spring(duration: 0.3, bounce: 0.2).paced, value: panel)
         .animation(.spring(duration: 0.4, bounce: 0.3).paced, value: summary)
         .animation(.spring(duration: 0.35, bounce: 0.3).paced, value: connection)
-        .onChange(of: events.winners != nil) { _, over in if over { model.tips.note(.gameOver) } }
+        .onChange(of: table?.isLive == true, initial: true) { _, live in if live { sawLivePlay = true } }
+        .onChange(of: events.winners != nil) { _, over in
+            guard over else { return }
+            model.tips.note(.gameOver)
+            if let table, table.view.endReason != .left, !table.mySeats.isEmpty {
+                model.noteCompletedPlay(code: session.code)
+            }
+        }
+        .task(id: ratingMoment) {
+            guard ratingMoment else { return }
+            try? await Task.sleep(for: Pace.duration(.seconds(GameOverView.settles) + RatingPrompt.settleDelay))
+            guard !Task.isCancelled, ratingMoment, !AppModel.presentingSomething,
+                  model.shouldAskForRating() else { return }
+            model.noteRatingAsked()
+            requestReview()
+        }
         // The face-up hand's person gets the tips; none while a curtain, a sheet, the summary or
         // game over is up.
         .tipHost(.birdwatch, paused: curtainSeat != nil || events.menuOpen || events.scoresOpen || partnerSheet

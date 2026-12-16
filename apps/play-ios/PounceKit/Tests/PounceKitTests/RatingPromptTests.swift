@@ -6,12 +6,12 @@ import Testing
     private static let day: TimeInterval = 24 * 60 * 60
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    /// An ask that passes every rule: an adult owner, alone on the phone, just won their second
-    /// game, a week after the first launch, never asked before.
+    /// An ask that passes every rule: an adult on their first session who just finished a game,
+    /// never asked before.
     private func input(_ change: (inout RatingPrompt.Input) -> Void = { _ in }) -> RatingPrompt.Input {
         var input = RatingPrompt.Input(
-            band: .adult, outcome: .won, sawItEnd: true, localHumans: 1, winnerIsOwner: true, completedGames: 2,
-            firstLaunch: now.addingTimeInterval(-7 * Self.day), lastRequest: nil, now: now, version: "1.1", staged: false)
+            band: .adult, outcome: .won, sawItEnd: true, localHumans: 1, winnerIsOwner: true, completedGames: 1,
+            firstLaunch: now, lastRequest: nil, now: now, version: "1.5.1", staged: false)
         change(&input)
         return input
     }
@@ -33,73 +33,83 @@ import Testing
         #expect(!asks { $0.band = nil })
     }
 
-    @Test func onlyAfterARealWin() {
-        #expect(!asks { $0.outcome = .lost })
+    @Test func allowsWinOrLossButNeverForfeit() {
+        #expect(asks { $0.outcome = .won })
+        #expect(asks { $0.outcome = .lost })
         #expect(!asks { $0.outcome = .wonByForfeit })
     }
 
     @Test func onlyWhenTheGameEndedHere() {
-        // A won table opened from Home later: no celebration played, so no ask.
+        // A finished table opened from Home later: no celebration played, so no ask.
         #expect(!asks { $0.sawItEnd = false })
     }
 
-    @Test func neverOnASharedPhone() {
-        #expect(!asks { $0.localHumans = 2 })
-        #expect(!asks { $0.localHumans = 4 })
+    @Test func allowsSharedPhoneWhenSeated() {
+        #expect(asks { $0.localHumans = 2 })
+        #expect(asks { $0.localHumans = 4 })
+        #expect(asks { $0.winnerIsOwner = false })
         // No seat here at all.
         #expect(!asks { $0.localHumans = 0 })
     }
 
-    @Test func onlyThePhoneOwner() {
-        // Someone else from this phone's people list played alone on it.
-        #expect(!asks { $0.winnerIsOwner = false })
-    }
-
-    @Test func notBeforeTheSecondFinishedGame() {
+    @Test func requiresAtLeastOneCompletedPlay() {
         #expect(!asks { $0.completedGames = 0 })
-        #expect(!asks { $0.completedGames = 1 })
-        #expect(asks { $0.completedGames = 2 })
+        #expect(asks { $0.completedGames = 1 })
         #expect(asks { $0.completedGames = 30 })
     }
 
-    @Test func notWithinThreeDaysOfFirstLaunch() {
+    @Test func asksInTheFirstSession() {
         let now = now
-        #expect(!asks { $0.firstLaunch = now })
-        #expect(!asks { $0.firstLaunch = now.addingTimeInterval(-3 * Self.day + 1) })
-        #expect(asks { $0.firstLaunch = now.addingTimeInterval(-3 * Self.day) })
-        #expect(asks { $0.firstLaunch = now.addingTimeInterval(-3 * Self.day - 1) })
+        #expect(asks { $0.firstLaunch = now })
+        #expect(asks { $0.firstLaunch = now.addingTimeInterval(-60) })
+        #expect(asks { $0.firstLaunch = now.addingTimeInterval(-7 * Self.day) })
         // A clock set back to before the first launch.
         #expect(!asks { $0.firstLaunch = now.addingTimeInterval(Self.day) })
     }
 
     @Test func oncePerVersion() {
         let longAgo = now.addingTimeInterval(-400 * Self.day)
-        #expect(!asks { $0.lastRequest = .init(at: longAgo, version: "1.1") })
-        #expect(asks { $0.lastRequest = .init(at: longAgo, version: "1.0") })
-        // Versions are compared as written: 1.1 and 1.1.0 are two versions.
-        #expect(asks { $0.lastRequest = .init(at: longAgo, version: "1.1.0") })
+        #expect(!asks { $0.lastRequest = .init(at: longAgo, version: "1.5.1") })
+        #expect(asks { $0.lastRequest = .init(at: longAgo, version: "1.5") })
+        // Versions are compared as written: 1.5.1 and 1.5.10 are two versions.
+        #expect(asks { $0.lastRequest = .init(at: longAgo, version: "1.5.10") })
     }
 
-    @Test func sixtyDaysAfterTheLastAsk() {
+    @Test func thirtyDaysAfterTheLastAsk() {
         let now = now
-        #expect(!asks { $0.lastRequest = .init(at: now, version: "1.0") })
-        #expect(!asks { $0.lastRequest = .init(at: now.addingTimeInterval(-60 * Self.day + 1), version: "1.0") })
-        #expect(asks { $0.lastRequest = .init(at: now.addingTimeInterval(-60 * Self.day), version: "1.0") })
-        #expect(asks { $0.lastRequest = .init(at: now.addingTimeInterval(-60 * Self.day - 1), version: "1.0") })
+        #expect(!asks { $0.lastRequest = .init(at: now, version: "1.5") })
+        #expect(!asks { $0.lastRequest = .init(at: now.addingTimeInterval(-30 * Self.day + 1), version: "1.5") })
+        #expect(asks { $0.lastRequest = .init(at: now.addingTimeInterval(-30 * Self.day), version: "1.5") })
+        #expect(asks { $0.lastRequest = .init(at: now.addingTimeInterval(-30 * Self.day - 1), version: "1.5") })
         // A clock set back to before the last ask.
-        #expect(!asks { $0.lastRequest = .init(at: now.addingTimeInterval(Self.day), version: "1.0") })
+        #expect(!asks { $0.lastRequest = .init(at: now.addingTimeInterval(Self.day), version: "1.5") })
         // The same version stays quiet however long ago.
-        #expect(!asks { $0.lastRequest = .init(at: now.addingTimeInterval(-60 * Self.day), version: "1.1") })
+        #expect(!asks { $0.lastRequest = .init(at: now.addingTimeInterval(-30 * Self.day), version: "1.5.1") })
     }
 
     @Test func neverInAStagedRun() {
         #expect(!asks { $0.staged = true })
     }
 
+    @Test func convenienceOverloadForDailyAndHome() {
+        #expect(RatingPrompt.shouldAsk(
+            band: .adult, engaged: true, completedPlays: 1,
+            firstLaunch: now, lastRequest: nil, now: now, version: "1.5.1", staged: false))
+        #expect(!RatingPrompt.shouldAsk(
+            band: .adult, engaged: false, completedPlays: 1,
+            firstLaunch: now, lastRequest: nil, now: now, version: "1.5.1", staged: false))
+        #expect(!RatingPrompt.shouldAsk(
+            band: .adult, engaged: true, completedPlays: 0,
+            firstLaunch: now, lastRequest: nil, now: now, version: "1.5.1", staged: false))
+        #expect(!RatingPrompt.shouldAsk(
+            band: .teen, engaged: true, completedPlays: 2,
+            firstLaunch: now, lastRequest: nil, now: now, version: "1.5.1", staged: false))
+    }
+
     @Test func theRulesAreTheOnesWrittenDown() {
-        #expect(RatingPrompt.minimumGames == 2)
-        #expect(RatingPrompt.quietAfterFirstLaunch == 3 * Self.day)
-        #expect(RatingPrompt.quietAfterRequest == 60 * Self.day)
+        #expect(RatingPrompt.minimumGames == 1)
+        #expect(RatingPrompt.quietAfterFirstLaunch == 0)
+        #expect(RatingPrompt.quietAfterRequest == 30 * Self.day)
         #expect(RatingPrompt.settleDelay == .milliseconds(1500))
         #expect(RatingPrompt.writeReviewURL.absoluteString == "https://apps.apple.com/app/id6829560061?action=write-review")
     }

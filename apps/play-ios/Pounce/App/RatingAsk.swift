@@ -17,13 +17,37 @@ extension AppModel {
 
     /// One of the app's own cards is over whatever screen is up (`RootView`'s overlays).
     var overlayShown: Bool {
-        pick != nil || expiredInviteShown || offlineInvite != nil || offersPasteInvite || inviteShown || kittensPanel != nil
+        pick != nil || expiredInviteShown || offlineInvite != nil || offersPasteInvite || inviteShown
+            || kittensPanel != nil || pass.sheetPresented || pass.kittenCardPresented
     }
 
     /// The table `code` is over on this phone: a game played to its end counts once.
     func noteGameOver(_ table: TableModel, code: String) {
         guard !Self.stagedRun, RatingPrompt.countsAsCompleted(table) else { return }
+        playedInSession = true
         ratingStore.noteCompleted(code: code)
+    }
+
+    /// Any finished multiplayer game (Tuna Tiles, Birdwatch, Toy Tumble, Purrtrait) counts once.
+    func noteCompletedPlay(code: String) {
+        guard !Self.stagedRun else { return }
+        playedInSession = true
+        ratingStore.noteCompleted(code: code)
+    }
+
+    /// A solved or completed Daily Dish puzzle counts once per puzzle per day.
+    func noteDailyCompleted(game: String, date: String) {
+        guard !Self.stagedRun else { return }
+        playedInSession = true
+        ratingStore.noteCompleted(code: "daily:\(game):\(date)")
+    }
+
+    /// Leaving a table where this phone actively played counts once per table, so async players
+    /// can be asked on Home even before a long multi-round game finishes.
+    func notePlayedTable(code: String) {
+        guard !Self.stagedRun else { return }
+        playedInSession = true
+        ratingStore.noteCompleted(code: "play:\(code)")
     }
 
     /// Ask for a rating now, on this finished table's game over screen. `sawItEnd`: the game
@@ -36,6 +60,15 @@ extension AppModel {
             winnerIsOwner: RatingPrompt.winnerIsOwner(table, owner: people.owner?.id),
             completedGames: record.completedGames, firstLaunch: record.firstLaunch, lastRequest: record.lastRequest,
             now: now, version: Self.appVersion, staged: Self.stagedRun))
+    }
+
+    /// Ask for a rating now after a finished daily puzzle, non-Cat-Tower game over, or return to Home.
+    func shouldAskForRating(engaged: Bool = true, now: Date = .now) -> Bool {
+        let record = ratingStore.load(now: now)
+        return RatingPrompt.shouldAsk(
+            band: ageBand, engaged: engaged, completedPlays: record.completedGames,
+            firstLaunch: record.firstLaunch, lastRequest: record.lastRequest,
+            now: now, version: Self.appVersion, staged: Self.stagedRun)
     }
 
     /// The system was asked for its rating sheet (it decides whether to show it).
