@@ -82,7 +82,7 @@ struct BirdSummary: View {
                                  size: 26, fill: result.made ? Palette.lime : Palette.refuse, width: 4, alignment: .leading)
                 }
                 Image(ArtName.Tiles.glyph(result.trump)).resizable().scaledToFit().frame(width: 32, height: 32)
-                    .padding(6).background(Circle().fill(Color(TilePieceFactory.color(result.trump))).overlay(Circle().strokeBorder(Palette.ink, lineWidth: 3)))
+                    .padding(6).background(Circle().fill(Color(BirdCardFactory.suitColor(result.trump))).overlay(Circle().strokeBorder(Palette.ink, lineWidth: 3)))
             }
             VStack(spacing: 6) {
                 ForEach(model.sides, id: \.index) { side in
@@ -163,7 +163,7 @@ struct BirdScoreSheet: View {
             HStack(spacing: 6) {
                 OutlinedText("\(hand.hand)", size: 16, fill: Palette.yellow, width: 2.5).frame(width: 26)
                 Image(ArtName.Tiles.glyph(hand.trump)).resizable().scaledToFit().frame(width: 20, height: 20)
-                    .padding(3).background(Circle().fill(Color(TilePieceFactory.color(hand.trump))))
+                    .padding(3).background(Circle().fill(Color(BirdCardFactory.suitColor(hand.trump))))
                 OutlinedText(String(localized: "\(SeatInfo.name(room, hand.bidder)) \(hand.bid)", comment: "Birdwatch score sheet: who bid what"),
                              size: 16, width: 2.5, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
