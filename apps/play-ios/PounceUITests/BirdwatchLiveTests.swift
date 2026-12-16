@@ -71,7 +71,8 @@ final class BirdwatchLiveTests: XCTestCase {
         let seat0 = el(app, "lobby.seat.0")
         XCTAssertTrue(seat0.waitForExistence(timeout: Live.t(20)), "no lobby: the server refused Birdwatch?")
         XCTAssertTrue(until(15) { seat0.label.contains("on this phone") }, "seat 0 not claimed: \(seat0.label)")
-        XCTAssertTrue(el(app, "lobby.seat.5").exists, "no sixth seat")
+        // The rug shows the seats in play and one spot to add the next player.
+        XCTAssertTrue(el(app, "lobby.seat.1").exists, "no spot for the next player")
         // The rule set, as the host picks it.
         el(app, "bird.rules.\(rules)").tap()
         XCTAssertTrue(until(10) { self.el(app, "bird.rules.\(rules)").isSelected }, "the rule set didn't take")

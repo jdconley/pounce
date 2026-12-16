@@ -12,37 +12,21 @@ import { BwHowTo } from "../table/bw-help";
 import { lobbyRibbons, RULE_COPY, RULES_ORDER } from "../table/bw-model";
 import { PurrHowTo } from "../table/purr-help";
 import { clock, isPurr, TIMERS, timerMessage, timerOf } from "../table/purr-model";
-import { seatCat, seatName, seatPose } from "../table/seat";
+import { seatCat, seatKeys, seatName, seatPose } from "../table/seat";
 import { TumbleHowTo } from "../tumble/help";
 import { catsOf, CATS_WORDS, isTumble, type Cats } from "../tumble/store";
 
-import { Button, Cat, Icon, IconButton, Sheet, Tip } from "./common";
+import { useArrange } from "./arrange";
+import { Button, Cat, Icon, IconButton, learnTip, Sheet, Tip, tipLearned, useTipsVersion } from "./common";
 import { NameScreen } from "./firstrun";
 import { QrCode } from "./qr";
+import { phoneRing, ringSpots } from "./ring";
 import { TvIcon } from "./show-on-tv";
 
 import type { RoomStore } from "../store/room";
 import type { RoomView } from "@pounce/play-api/protocol";
 
 export const inviteLink = (code: string): string => `${location.origin}/j/${code}`;
-
-/** Seats around the rug: where each sits, as a share of the rug's size. */
-const SPOTS: Record<number, [number, number][]> = {
-  2: [[0.27, 0.38], [0.73, 0.38]],
-  3: [[0.5, 0.2], [0.2, 0.62], [0.8, 0.62]],
-  4: [[0.27, 0.24], [0.73, 0.24], [0.27, 0.74], [0.73, 0.74]],
-  5: [[0.5, 0.14], [0.16, 0.42], [0.84, 0.42], [0.28, 0.82], [0.72, 0.82]],
-  6: [[0.27, 0.15], [0.73, 0.15], [0.12, 0.5], [0.88, 0.5], [0.27, 0.85], [0.73, 0.85]],
-};
-
-/** Seven to ten seats (Purrtrait): a ring around the rug. */
-function spotsFor(n: number): [number, number][] {
-  if (n <= 6) return SPOTS[Math.max(n, 2)] ?? SPOTS[2]!;
-  return Array.from({ length: n }, (_, i): [number, number] => {
-    const a = -Math.PI / 2 + (2 * Math.PI * i) / n;
-    return [0.5 + 0.4 * Math.cos(a), 0.5 + 0.38 * Math.sin(a)];
-  });
-}
 
 export function Lobby(props: {
   store: RoomStore;
@@ -58,9 +42,14 @@ export function Lobby(props: {
   /** Swap seats: the first seat picked, waiting for the second. */
   const [swapFrom, setSwapFrom] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  useTipsVersion();
+  // The rug is the table: its seats in play order round it, clockwise, this device's first at the bottom.
   const shown = room.seats.map((s, i) => ({ s, i })).filter(({ s }) => s.kind !== "closed");
-  const spots = spotsFor(shown.length);
-  const seated = mySeats(room).length > 0;
+  const keys = seatKeys(shown.map(({ s }) => s));
+  const mine = mySeats(room);
+  const viewer = Math.max(0, shown.findIndex(({ i }) => i === mine[0]));
+  const spots = ringSpots(shown.length, viewer, phoneRing(shown.length));
+  const seated = mine.length > 0;
   const add = seatToAdd(room);
   const lit = startLit(room);
   const words = startWords(room);
@@ -77,6 +66,18 @@ export function Lobby(props: {
   const purr = isPurr(room);
   const timer = timerOf(room);
   const keepOpen = keepSeatOpen(room);
+  const swap = (a: number, b: number) => {
+    store.send(swapMessage(a, b));
+    learnTip("lobby.arrange");
+  };
+  // The host drags a seat onto another to match the real table.
+  const arrange = useArrange({ enabled: host, spots: new Map(keys.map((k, n) => [k, spots[n]!])), onSwap: swap });
+  const filled = room.seats.filter((s) => s.kind === "human" || s.kind === "bot").length;
+  // One tip at a time: adding players first, then arranging them, then Start.
+  const addTip = !purr && seated && !room.seats.some((s) => s.kind === "human" && !s.yours) && !tipLearned("lobby.add");
+  const arranging = host && filled >= 3 && !addTip && !tipLearned("lobby.arrange");
+  // The tip points at your own cat, at the bottom: below it, it covers no other seat.
+  const pointAt = shown[viewer]?.s.yours ? shown[viewer]!.i : undefined;
   useEffect(() => {
     for (const m of keepOpen ?? []) store.send(m);
   }, [JSON.stringify(keepOpen)]);
@@ -137,34 +138,52 @@ export function Lobby(props: {
       </header>
 
       <div class="rug-stage">
-        <div class={`lobby-rug ${shown.length > 6 ? "packed" : ""}`}>
+        <div class={`lobby-rug ${shown.length > 6 ? "packed" : shown.length > 4 ? "crowded" : ""}`} ref={arrange.rug}>
           <img class="rug-art" src={art("rug")} alt="" />
           {shown.map(({ s, i }, k) => {
             const [x, y] = spots[k] ?? [0.5, 0.5];
             const ribbon = ribbons.get(i);
             const label =
-              swapFrom !== null && s.kind !== "open"
+              swapFrom !== null
                 ? i === swapFrom
                   ? `${seatName(s)}. Cancel swap`
-                  : `Swap with ${seatName(s)}`
+                  : s.kind === "open"
+                    ? "Swap with open seat"
+                    : `Swap with ${seatName(s)}`
                 : s.kind === "open"
                   ? "Open seat. Add a player"
                   : `${seatName(s)}${s.kind === "bot" ? "" : s.yours ? ", on this device" : ", on another device"}`;
+            const classes = [
+              "lobby-seat",
+              s.kind,
+              ribbon ? "ribboned" : "",
+              swapFrom === i ? "swapping" : "",
+              swapFrom !== null && swapFrom !== i ? "swap-target" : "",
+              // At the top or the bottom of the ring there is room for a longer name.
+              Math.abs(x - 0.5) < 0.15 ? "middle" : "",
+              host ? "arrangeable" : "",
+              arrange.lifted === i ? "lifted" : "",
+              arrange.over === i ? "drop-target" : "",
+            ];
             return (
               <button
+                key={keys[k]}
                 type="button"
-                class={`lobby-seat ${s.kind} ${ribbon ? "ribboned" : ""} ${swapFrom === i ? "swapping" : ""} ${swapFrom !== null && s.kind !== "open" && swapFrom !== i ? "swap-target" : ""}`}
+                class={classes.filter(Boolean).join(" ")}
                 style={{ left: `${x * 100}%`, top: `${y * 100}%`, ["--ring" as string]: RINGS[i % RINGS.length], ["--ribbon" as string]: ribbon ?? "transparent" }}
                 aria-label={label}
-                id={s.kind === "open" && i === add ? "open-seat" : undefined}
+                id={s.kind === "open" && i === add ? "open-seat" : i === pointAt ? "arrange-seat" : undefined}
+                data-seat={i}
+                {...arrange.bind(keys[k]!, i)}
                 onClick={() => {
+                  if (arrange.takeClick()) return;
                   play("pop", 0.5);
                   buzz("tap");
-                  if (swapFrom !== null && s.kind !== "open") {
-                    if (swapFrom !== i) store.send(swapMessage(swapFrom, i));
+                  if (swapFrom !== null) {
+                    if (swapFrom !== i) swap(swapFrom, i);
                     setSwapFrom(null);
                   } else if (s.kind === "open") setSheet("add");
-                  else if (seated && (s.kind === "bot" || s.yours || ((bird || purr) && host))) setSheet({ seat: i });
+                  else if (seated && (s.kind === "bot" || s.yours || host)) setSheet({ seat: i });
                 }}
               >
                 {s.kind === "open" ? (
@@ -339,8 +358,9 @@ export function Lobby(props: {
         </Button>
       </div>
 
-      <Tip id="lobby.add" anchor="add-bar" text="Pick how the next player joins." show={!purr && seated && !room.seats.some((s) => s.kind === "human" && !s.yours)} />
-      <Tip id="lobby.start" anchor="start" text="Everyone's here? Tap Start." show={lit && room.seats.filter((s) => s.kind === "human").length > 1} />
+      <Tip id="lobby.add" anchor="add-bar" text="Pick how the next player joins." show={addTip} />
+      <Tip id="lobby.arrange" anchor="arrange-seat" place="below" text="Drag cats to match your table." show={arranging && pointAt !== undefined && swapFrom === null && arrange.lifted === null} />
+      <Tip id="lobby.start" anchor="start" text="Everyone's here? Tap Start." show={!arranging && lit && room.seats.filter((s) => s.kind === "human").length > 1} />
 
       {sheet === "qr" ? (
         <Sheet title="Scan to join" onClose={() => setSheet(null)}>
@@ -400,7 +420,7 @@ export function Lobby(props: {
       {typeof sheet === "object" && sheet !== null ? (
         <Sheet title={seatName(room.seats[sheet.seat])} onClose={() => setSheet(null)}>
           <div class="sheet-actions">
-            {bird && host ? (
+            {host ? (
               <Button
                 wide
                 variant="teal"

@@ -24,7 +24,7 @@ import { CtTable, ctStyle, type CtHover } from "./ct-public";
 import { inside, press, useLatest, type Point } from "./drag";
 import { CardFace, cardLabel } from "./faces";
 import { Motion, MOVE, transformOf, wiggle, type Pose } from "./motion";
-import { seatName, SeatAvatar } from "./seat";
+import { othersAround, seatName, SeatAvatar } from "./seat";
 import { Curtain, LayDownFirst, TrayCount, useTextScale } from "./shared";
 
 import type { RoomState, RoomStore } from "../store/room";
@@ -95,7 +95,8 @@ export function CatTowerTable(props: { store: RoomStore; state: RoomState; sound
   const layFirstOpen = useLatest(layFirst !== null);
   const [focusIndex, setFocusIndex] = useState(0);
 
-  const opponents = room.seats.flatMap((s, i) => ((s.kind === "human" || s.kind === "bot") && i !== seat ? [i] : []));
+  // Across the top in play order from your left, as iOS seats them.
+  const opponents = othersAround(room.seats, seat);
   const laidRows = g.laid.flatMap((groups, s) => (groups ? [{ seat: s, groups: groups.map((grp) => grp.cards.length) }] : []));
 
   const L = useMemo(

@@ -15,23 +15,19 @@ import { catsOf, CATS_WORDS } from "../../tumble/store";
 import { Cat, Icon } from "../common";
 import { inviteLink } from "../lobby";
 import { QrCode } from "../qr";
+import { ringSpots, tvRing } from "../ring";
 
 import { anyoneSeated, gameOf, lobbySeats } from "./tv-model";
 
 import type { RoomView } from "@pounce/play-api/protocol";
 
-/** Where each seat sits on the TV's rug stage (wider than tall), as shares of it, by seats shown. */
-const SPOTS: Record<number, [number, number][]> = {
-  2: [[0.27, 0.5], [0.73, 0.5]],
-  3: [[0.2, 0.58], [0.5, 0.36], [0.8, 0.58]],
-  4: [[0.27, 0.28], [0.73, 0.28], [0.27, 0.74], [0.73, 0.74]],
-  5: [[0.5, 0.22], [0.15, 0.46], [0.85, 0.46], [0.3, 0.8], [0.7, 0.8]],
-  6: [[0.17, 0.27], [0.5, 0.22], [0.83, 0.27], [0.17, 0.77], [0.5, 0.8], [0.83, 0.77]],
-};
-
-/** Seven to ten seats (Purrtrait): two rows, the bottom one offset. */
+/**
+ * Where each seat sits on the TV's rug stage (wider than tall), as shares of it: round the rug in
+ * play order (`ring.ts`), the first seat at the bottom.
+ */
 export function spotsFor(n: number): [number, number][] {
-  if (n <= 6) return SPOTS[Math.max(n, 2)] ?? SPOTS[2]!;
+  if (n <= 6) return ringSpots(Math.max(n, 1), 0, tvRing(n));
+  // Seven to ten seats (Purrtrait): two rows, the bottom one offset.
   const top = Math.ceil(n / 2);
   const bottom = n - top;
   const row = (count: number, y: number, inset: number): [number, number][] =>

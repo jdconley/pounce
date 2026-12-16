@@ -362,7 +362,7 @@
 
 /* The lobby: ten seats need smaller cats; the timer pills, how to join, and this device. */
 .lobby-rug.packed .lobby-seat {
-  width: 21%;
+  width: 16%;
 }
 
 .lobby-rug.packed .lobby-seat .name-tag {

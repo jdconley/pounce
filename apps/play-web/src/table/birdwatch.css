@@ -956,32 +956,6 @@ div.bw-strip {
   box-shadow: 0 0 0 3px var(--ribbon);
 }
 
-.lobby-seat.swapping .cat-img,
-.lobby-seat.swap-target .cat-img {
-  animation: bw-wobble 0.9s ease-in-out infinite alternate;
-}
-
-.lobby-seat.swapping .name-tag {
-  background: var(--yellow);
-  color: var(--ink);
-}
-
-@keyframes bw-wobble {
-  from {
-    transform: rotate(-4deg);
-  }
-  to {
-    transform: rotate(4deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .lobby-seat.swapping .cat-img,
-  .lobby-seat.swap-target .cat-img {
-    animation: none;
-  }
-}
-
 /* The TV (tv-table.tsx): read from the couch. */
 .bw-tv .bw-chip {
   max-width: 520px;

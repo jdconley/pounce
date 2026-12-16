@@ -116,17 +116,14 @@ struct LobbyView: View {
 private struct LobbyRug: View {
     let room: RoomView
 
-    /// Where each seat sits on the rug, as shares of it, by seats shown (the web TV's `SPOTS`).
-    private static let spots: [Int: [CGPoint]] = [
-        2: [CGPoint(x: 0.27, y: 0.5), CGPoint(x: 0.73, y: 0.5)],
-        3: [CGPoint(x: 0.2, y: 0.58), CGPoint(x: 0.5, y: 0.36), CGPoint(x: 0.8, y: 0.58)],
-        4: [CGPoint(x: 0.27, y: 0.28), CGPoint(x: 0.73, y: 0.28), CGPoint(x: 0.27, y: 0.74), CGPoint(x: 0.73, y: 0.74)],
-        5: [CGPoint(x: 0.5, y: 0.22), CGPoint(x: 0.15, y: 0.46), CGPoint(x: 0.85, y: 0.46), CGPoint(x: 0.3, y: 0.8), CGPoint(x: 0.7, y: 0.8)],
-        6: [
-            CGPoint(x: 0.17, y: 0.27), CGPoint(x: 0.5, y: 0.22), CGPoint(x: 0.83, y: 0.27),
-            CGPoint(x: 0.17, y: 0.77), CGPoint(x: 0.5, y: 0.8), CGPoint(x: 0.83, y: 0.77),
-        ],
-    ]
+    /// Where each seat sits on the rug, as shares of it: the table the game deals (`TableRing`),
+    /// the first seat at the bottom and play going clockwise from there, as the TV's table draws
+    /// it, so a host arranging cats on a phone sees the same table here.
+    static func ring(_ n: Int) -> [CGPoint] {
+        (0..<n).map { k in
+            TableRing.point(TableRing.angle(k, of: n), center: CGPoint(x: 0.5, y: 0.47), rx: 0.35, ry: 0.3)
+        }
+    }
 
     /// Seven to ten spots: two rows across the rug.
     static func rows(_ n: Int) -> [CGPoint] {
@@ -166,7 +163,7 @@ private struct LobbyRug: View {
 
     var body: some View {
         let spots = spots
-        let places = spots.count > 6 ? Self.rows(spots.count) : Self.spots[min(max(spots.count, 2), 6)] ?? Self.spots[2]!
+        let places = spots.count > 6 ? Self.rows(spots.count) : Self.ring(spots.count)
         let filled = spots.filter(\.filled).count
         GeometryReader { g in
             ZStack {

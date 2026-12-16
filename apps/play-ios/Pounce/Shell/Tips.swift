@@ -243,6 +243,7 @@ enum UITipCopy {
         case .lobbyAdd: String(localized: "Pick how the next player joins.", comment: "Tip in the lobby: the Add a player tray (or pill)")
         case .lobbyShare: String(localized: "Send the table to family far away.", comment: "Tip in the lobby: the tray's Far away button")
         case .lobbyStart: String(localized: "Everyone's here? Tap Start.", comment: "Tip in the lobby: the Start pill, once it can start")
+        case .lobbyArrange: String(localized: "Drag cats to match your table.", comment: "Tip in the lobby (host): drag a cat onto another seat to swap them, so the seats match where people really sit")
         case .menuLook: String(localized: "Pick a new rug and card backs.", comment: "Tip in the table menu: the look button")
         case .menuMove: String(localized: "Move your seat to another phone.", comment: "Tip in the table menu: the move seat button")
         case .pouncePick: String(localized: "Pick a game, then tap Pounce.", comment: "Tip on the Pounce sheet: the game tiles")

@@ -51,8 +51,12 @@ struct LobbyView: View {
     @State private var rugFrame: CGRect = .zero
     /// The landscape iPad lobby shows the QR code in its side panel, not over the rug.
     @State private var qrInPanel = false
-    /// Birdwatch: the seat the host picked "Swap seats" on; the next seat tapped trades places.
+    /// The seat the host picked "Swap seats" on; the next seat tapped trades places.
     @State private var swapFrom: Int?
+    /// The seat the host is dragging to another cushion, how far, and the cushion it would swap with.
+    @State private var dragging: Int?
+    @State private var dragOffset: CGSize = .zero
+    @State private var dropOn: Int?
     /// Birdwatch: the rule set as the pills show it (the room's, or the host's tap on its way).
     @State private var rules: BirdRules = .official
 
@@ -340,9 +344,15 @@ struct LobbyView: View {
                     .position(x: geo.size.width / 2, y: geo.size.height / 2)
                     .accessibilityHidden(true)
                 if let room {
-                    ForEach(room.seats.indices, id: \.self) { i in
-                        cushionButton(i, room.seats[i], width: cushion)
-                            .position(Self.seatPoint(i, count: room.seats.count, in: geo.size, side: side))
+                    let places = Self.places(room, in: geo.size, side: side)
+                    ForEach(Self.spots(room), id: \.self) { spot in
+                        let i = spot.seat
+                        cushionButton(i, room.seats[i], width: room.seats[i].kind == .closed ? cushion * 0.8 : cushion)
+                            .highPriorityGesture(arrange(i, places: places, reach: cushion * 0.7), including: canArrange(i) ? .all : .subviews)
+                            .scaleEffect(dragging == i ? 1.12 : 1)
+                            .offset(dragging == i ? dragOffset : .zero)
+                            .zIndex(dragging == i ? 1 : 0)
+                            .position(places[i] ?? CGPoint(x: geo.size.width / 2, y: geo.size.height / 2))
                     }
                 }
                 if showQR && !qrInPanel {
@@ -367,17 +377,53 @@ struct LobbyView: View {
                 }
             }
         }
+        // Cats glide to their new cushions when seats swap, or when one joins and the ring re-spaces.
+        .animation(.spring(response: 0.45, dampingFraction: 0.78).paced, value: room.map(Self.spots))
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("lobby")) } action: { rugFrame = $0 }
         .frame(maxHeight: .infinity)
     }
 
-    /// Six cushions on an ellipse around the rug's middle: 0 top-left, then clockwise.
-    private static func seatPoint(_ i: Int, count: Int, in size: CGSize, side: CGFloat) -> CGPoint {
-        let n = max(count, 1)
-        let angle = (-120.0 + Double(i) * 360.0 / Double(n)) * .pi / 180
+    /// One cushion on the rug, keyed by who sits there, so a swapped cat glides to its new place.
+    private struct Spot: Hashable {
+        let seat: Int
+        let who: String
+    }
+
+    /// The cushions the rug shows: the seats in play (`TableRing`), and the first closed seat as
+    /// the spot to add the next player.
+    private static func spots(_ room: RoomView) -> [Spot] {
+        let (ring, add) = TableRing.lobby(room.seats)
+        return (ring + (add.map { [$0] } ?? [])).map { i in
+            let seat = room.seats[i]
+            let who = switch seat.kind {
+            case .human: "p:\(seat.person?.id ?? "")"
+            case .bot: "b:\(i)"
+            case .open: "o:\(i)"
+            case .closed: "c:\(i)"
+            }
+            return Spot(seat: i, who: who)
+        }
+    }
+
+    /// The rug is the table the game deals: the seats in play around it in play order, clockwise,
+    /// this phone's seat at the bottom with the next player on its left (as every table draws
+    /// it), and the spot to add someone just inside the ring between the last seat and the first.
+    private static func places(_ room: RoomView, in size: CGSize, side: CGFloat) -> [Int: CGPoint] {
+        let (ring, add) = TableRing.lobby(room.seats)
+        let bottom = TableRing.bottom(of: ring, in: room.seats)
+        // A little above the middle: each cat stands up from its cushion and its name hangs below,
+        // so the bottom seat needs more room under it than the top one over it.
+        let center = CGPoint(x: size.width / 2, y: size.height * 0.47)
         let rx = side * 0.33
-        let ry = min(side * 0.36, size.height * 0.34)
-        return CGPoint(x: size.width / 2 + cos(angle) * rx, y: size.height / 2 + sin(angle) * ry)
+        let ry = min(side * 0.3, size.height * 0.28)
+        var out: [Int: CGPoint] = [:]
+        for (k, i) in ring.enumerated() {
+            out[i] = TableRing.point(TableRing.angle(k, of: ring.count, bottom: bottom), center: center, rx: rx, ry: ry)
+        }
+        if let add {
+            out[add] = TableRing.point(TableRing.addAngle(of: ring.count, bottom: bottom), center: center, rx: rx * 0.6, ry: ry * 0.6)
+        }
+        return out
     }
 
     private var rugCenter: CGPoint { CGPoint(x: rugFrame.midX, y: rugFrame.midY) }
@@ -385,8 +431,60 @@ struct LobbyView: View {
     private func cushionCenter(_ i: Int) -> CGPoint {
         guard let room else { return .zero }
         let side = min(rugFrame.width, rugFrame.height / 0.86)
-        let p = Self.seatPoint(i, count: room.seats.count, in: rugFrame.size, side: side)
+        let p = Self.places(room, in: rugFrame.size, side: side)[i] ?? CGPoint(x: rugFrame.width / 2, y: rugFrame.height / 2)
         return CGPoint(x: rugFrame.minX + p.x, y: rugFrame.minY + p.y)
+    }
+
+    // MARK: arranging the table
+
+    /// The host arranges the table: any seat in play can trade places with another, so the rug
+    /// (and the game, and Birdwatch's teams) match the real table.
+    private var canArrangeAny: Bool {
+        guard let room, room.youAreHost, seated else { return false }
+        return TableRing.lobby(room.seats).ring.count >= 2
+    }
+
+    private func canArrange(_ i: Int) -> Bool {
+        guard canArrangeAny, let room, room.seats.indices.contains(i) else { return false }
+        return room.seats[i].kind != .closed
+    }
+
+    /// Drag a cushion onto another to swap them: it lifts and follows the finger, the cushion
+    /// under it lights, and letting go anywhere else puts it back.
+    private func arrange(_ i: Int, places: [Int: CGPoint], reach: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 12, coordinateSpace: .global)
+            .onChanged { drag in
+                if dragging != i {
+                    dragging = i
+                    menuSeat = nil
+                    swapFrom = nil
+                    Haptics.shared.tick()
+                }
+                dragOffset = drag.translation
+                guard let from = places[i] else { return }
+                let at = CGPoint(x: from.x + drag.translation.width, y: from.y + drag.translation.height)
+                let target = places
+                    .filter { $0.key != i && canArrange($0.key) }
+                    .map { (seat: $0.key, d: hypot($0.value.x - at.x, $0.value.y - at.y)) }
+                    .filter { $0.d < reach }
+                    .min { $0.d < $1.d }?.seat
+                if target != dropOn {
+                    dropOn = target
+                    if target != nil { Haptics.shared.tick() }
+                }
+            }
+            .onEnded { _ in
+                if let to = dropOn {
+                    Sound.shared.play(ArtName.Sound.sfxPop)
+                    model.tips.used("lobby.swapSeats")
+                    session.send(.swapSeats(i, to))
+                }
+                dropOn = nil
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8).paced) {
+                    dragging = nil
+                    dragOffset = .zero
+                }
+            }
     }
 
     private func cushionButton(_ i: Int, _ seat: SeatView, width: CGFloat) -> some View {
@@ -394,7 +492,7 @@ struct LobbyView: View {
             tapSeat(i)
         } label: {
             Cushion(seat: seat, index: i, width: width, name: room.map { SeatInfo.name($0, i) } ?? "",
-                    ribbon: table?.lobbyRibbon(i), swapping: swapFrom == i)
+                    ribbon: table?.lobbyRibbon(i), swapping: swapFrom == i || dropOn == i)
         }
         .buttonStyle(.plain)
         .wiggle(trigger: wiggles[.seat(i), default: 0])
@@ -403,8 +501,25 @@ struct LobbyView: View {
         .accessibilityValue(table?.lobbyRibbon(i).map { Text(BirdScene.teamWords($0)) } ?? Text(verbatim: ""))
         .accessibilityHint(seatHint(seat))
         .accessibilityIdentifier("lobby.seat.\(i)")
-        // The seat tip points at the first open cushion.
-        .tipTarget(i == firstOpenSeat ? "lobby.openSeat" : nil)
+        .accessibilityActions {
+            if canArrange(i) {
+                Button(String(localized: "Swap seats", comment: "VoiceOver action on a lobby seat (host): trade it with another seat")) { startSwap(i) }
+            }
+        }
+        // The seat tip points at the first open cushion; the arranging tip at the host's own cat.
+        .tipTarget(i == firstOpenSeat ? "lobby.openSeat" : i == arrangeTipSeat ? "lobby.arrange" : nil)
+    }
+
+    /// Where the arranging tip points: the host's own cat, once three or more cats are at the table.
+    private var arrangeTipSeat: Int? {
+        guard canArrangeAny, let room, room.seats.filter({ $0.kind == .human || $0.kind == .bot }).count >= 3 else { return nil }
+        return room.seats.firstIndex { $0.yours }
+    }
+
+    private func startSwap(_ i: Int) {
+        menuSeat = nil
+        model.tips.used("lobby.swapSeats")
+        swapFrom = i
     }
 
     private func seatLabel(_ seat: SeatView) -> Text {
@@ -630,16 +745,18 @@ struct LobbyView: View {
         model.tips.used("lobby.seat")
         let seat = room.seats[i]
         Haptics.shared.tick()
-        // Birdwatch: picking the second seat of a swap.
+        // Picking the second seat of a swap: any seat in play.
         if let from = swapFrom {
+            guard seat.kind != .closed else { return nope() }
             swapFrom = nil
             guard from != i else { return }
             Sound.shared.play(ArtName.Sound.sfxPop)
             session.send(.swapSeats(from, i))
             return
         }
-        // Birdwatch's host can swap any seat (teams follow seats), someone else's cat too.
-        if isBird, room.youAreHost, seated, seat.kind == .human, !seat.yours {
+        // The host can swap any seat (play order and Birdwatch's teams follow seats), someone
+        // else's cat too.
+        if canArrange(i), seat.kind == .human, !seat.yours {
             Sound.shared.play(ArtName.Sound.sfxPop)
             menuSeat = i
             return
@@ -681,14 +798,12 @@ struct LobbyView: View {
 
     private func menuItems(_ i: Int, _ seat: SeatView) -> [SeatMenuItem] {
         var swap: [SeatMenuItem] = []
-        if isBird, room?.youAreHost == true {
+        if canArrange(i) {
             swap = [SeatMenuItem(
                 id: "swapSeats", icon: ArtName.iconSwap, color: Palette.lime,
-                label: String(localized: "Swap seats", comment: "Lobby seat menu (Birdwatch host): trade this seat with another; teams follow seats")
+                label: String(localized: "Swap seats", comment: "Lobby seat menu (host): trade this seat with another; play order and teams follow seats")
             ) {
-                menuSeat = nil
-                model.tips.used("lobby.swapSeats")
-                swapFrom = i
+                startSwap(i)
             }]
         }
         if seat.kind == .human, !seat.yours { return swap }
@@ -928,8 +1043,10 @@ struct Cushion: View {
 
     @ViewBuilder private var pillow: some View {
         if seat.kind == .closed {
+            // The spot to add the next player, inside the ring: dark enough to read on the rug.
             Ellipse()
-                .strokeBorder(.white.opacity(0.55), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [3, 10]))
+                .fill(Palette.ink.opacity(0.45))
+                .overlay(Ellipse().strokeBorder(.white.opacity(0.8), style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [3, 10])))
                 .frame(width: width, height: height)
                 .frame(maxHeight: .infinity, alignment: .bottom)
         } else {

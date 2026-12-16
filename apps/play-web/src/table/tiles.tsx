@@ -21,7 +21,7 @@ import { useInsets } from "./cattower";
 import { inside, press, useLatest, type Point } from "./drag";
 import { PieceFace, pieceLabel } from "./faces";
 import { Motion, transformOf, wiggle, type Pose } from "./motion";
-import { seatName } from "./seat";
+import { othersAround, seatName } from "./seat";
 import { Curtain } from "./shared";
 import { checkDraft, OPENING_POINTS, placedThisTurn, sameDraft, sortRack, tilesAimOf, toNewSet, toRack, toSet, type Draft } from "./tiles-draft";
 import { tilesLayout } from "./tiles-layout";
@@ -107,7 +107,8 @@ export function TilesTable(props: { store: RoomStore; state: RoomState; sounds?:
 
   const [selected, setSelected] = useState<TileId | null>(null);
   const [hover, setHover] = useState<TilesHover>(null);
-  const opponents = room.seats.flatMap((s, i) => ((s.kind === "human" || s.kind === "bot") && i !== seat ? [i] : []));
+  // Across the top in play order from your left, as iOS seats them.
+  const opponents = othersAround(room.seats, seat);
 
   // Watching someone else's turn, the sets are theirs as they arrange them (their aim).
   const aimTable = myTurn ? null : aimOf(room, state.aims);

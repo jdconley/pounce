@@ -40,7 +40,15 @@ struct PounceTVApp: App {
             // `-dish`: the server has the Daily Dish on, so home shows Tonight's board too.
             var services = TVServices.demo()
             if CommandLine.arguments.contains("-dish") { services.dailyOn = { true } }
-            return TVModel(services: services)
+            let model = TVModel(services: services)
+            // `-make <game id>`: straight to that game's new table, as if its poster were pressed.
+            if let i = CommandLine.arguments.firstIndex(of: "-make"), let game = CommandLine.arguments[safe: i + 1] {
+                Task { @MainActor in
+                    await model.start()
+                    await model.make(game: game)
+                }
+            }
+            return model
         }
         if case .over(let seats) = demo { return TVModel(services: .demoOver(seats: seats)) }
         if demo == .board { return TVModel(services: .demoBoard()) }

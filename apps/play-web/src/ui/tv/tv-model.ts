@@ -4,7 +4,7 @@
 import { SHELF, type GameId } from "../../lib/catalog";
 import { bwOverTitle, bwStandings } from "../../table/bw-model";
 import { purrOverTitle, purrStandings } from "../../table/purr-model";
-import { playing, seatName } from "../../table/seat-names";
+import { playing, seatKeys, seatName } from "../../table/seat-names";
 import { tumbleOf, tumbleWinners, winsWords } from "../../tumble/store";
 
 import type { RoomPhase } from "../../store/room";
@@ -31,15 +31,14 @@ export const posterLayout = (posters: number): "" | "three" | "grid" | "five" =>
 export const anyoneSeated = (room: RoomView): boolean => room.seats.some(playing);
 
 /**
- * The lobby's seats: every seat but a closed one. `key` changes with whoever sits there, so a
- * newcomer's cat walks on.
+ * The lobby's seats: every seat but a closed one, in play order. `key` follows whoever sits there
+ * (`seatKeys`): a newcomer's cat walks on, and a cat whose seat the host swapped glides to its new
+ * spot.
  */
 export function lobbySeats(room: RoomView): { seat: number; filled: boolean; key: string }[] {
-  return room.seats.flatMap((s, seat) => {
-    if (s.kind === "closed") return [];
-    const who = s.kind === "bot" ? "bot" : s.kind === "human" ? `p:${s.person?.id ?? ""}` : "open";
-    return [{ seat, filled: playing(s), key: `${seat}:${who}` }];
-  });
+  const shown = room.seats.flatMap((s, seat) => (s.kind === "closed" ? [] : [{ s, seat }]));
+  const keys = seatKeys(shown.map(({ s }) => s));
+  return shown.map(({ s, seat }, k) => ({ seat, filled: playing(s), key: keys[k]! }));
 }
 
 /** The seat whose turn it is, while a hand is being played; null between rounds and after. */

@@ -2,7 +2,7 @@ import { art, catArt, RINGS, type CatPose } from "../lib/art";
 
 import { seatCat, seatName, type SeatInfo } from "./seat-names";
 
-export { seatCat, seatName, type SeatInfo } from "./seat-names";
+export { othersAround, seatCat, seatKeys, seatName, type SeatInfo } from "./seat-names";
 
 export function seatPose(s: SeatInfo | undefined, turn: boolean, pickled = false): CatPose {
   if (s?.presence === "asleep") return "asleep";
