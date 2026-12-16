@@ -54,7 +54,7 @@ async function storeWith(message: ServerMessage) {
   await flush();
   sockets[0]!.open();
   sockets[0]!.receive(message);
-  return { store, socket: sockets[0]! };
+  return { store, socket: sockets[0]!, clock };
 }
 
 describe("the Birdwatch table from a snapshot", () => {
@@ -121,6 +121,77 @@ describe("the Birdwatch table from a snapshot", () => {
     expect(store.state.room!.birdwatch!.turn).toBe(mine);
     expect(root.querySelector(".bw-table.choosing")).toBeNull();
     expect(root.querySelectorAll(".bw-hand-card.dim").length).toBe(0);
+    act(() => render(null, root));
+    root.remove();
+    store.stop();
+  });
+
+  test("the last trick waits in the sky until it is put away, and a later snapshot doesn't bring it back", async () => {
+    const s = samples.find((x) => x.name === "snapshot-play-after-trick")!;
+    const { store, socket } = await storeWith(s.message);
+    const root = document.createElement("div");
+    document.body.append(root);
+    const draw = () => act(() => render(h(BirdwatchTable, { store, state: store.state }), root));
+    draw();
+    // Opened mid-hand (a reload, a phone back from a nap): the trick that just ended is up.
+    const plate = () => root.querySelector<HTMLButtonElement>("#bw-last");
+    expect(plate()).not.toBeNull();
+    expect(plate()!.getAttribute("aria-label")).toMatch(/^Last trick, \S+ took it: /);
+    expect(root.querySelectorAll(".bw-last:not(.leaving) .bw-last-card")).toHaveLength(4);
+    expect(root.querySelectorAll(".bw-last:not(.leaving) .bw-last-card.won")).toHaveLength(1);
+    // A tap puts it away.
+    act(() => plate()!.click());
+    draw();
+    expect(plate()).toBeNull();
+    // The same trick in the next snapshot stays put away.
+    socket.receive({ ...s.message, seq: (s.message as { seq: number }).seq + 1 } as typeof s.message);
+    draw();
+    expect(plate()).toBeNull();
+    act(() => render(null, root));
+
+    // The TV never keeps it.
+    act(() => render(h(TvTable, { store, state: store.state, offline: false }), root));
+    expect(root.querySelector(".bw-last")).toBeNull();
+    act(() => render(null, root));
+    root.remove();
+    store.stop();
+  });
+
+  test("a trick that ends lifts into the sky; playing a card puts it away", async () => {
+    const s = samples.find((x) => x.name === "snapshot-play-follow")!;
+    const { store, socket, clock } = await storeWith(s.message);
+    const root = document.createElement("div");
+    document.body.append(root);
+    const draw = () => act(() => render(h(BirdwatchTable, { store, state: store.state }), root));
+    draw();
+    expect(root.querySelector("#bw-last")).toBeNull();
+    const v = store.state.room!.birdwatch!;
+    const mine = v.turn!;
+    const cards = [
+      { seat: 1, card: 4 },
+      { seat: 2, card: v.playable![0]! },
+      { seat: 3, card: 5 },
+      { seat: 0, card: 7 },
+    ];
+    socket.receive({ t: "event", seq: 100, event: { kind: "birdwatch", event: { kind: "trick", winner: 3, cards, points: 10 } } } as never);
+    draw();
+    expect(root.querySelector("#bw-last")!.getAttribute("aria-label")).toContain("took it");
+    expect(root.querySelector(".bw-points")!.textContent).toBe("+10");
+    // My card in the next trick: the last one goes.
+    socket.receive({ t: "event", seq: 101, event: { kind: "birdwatch", event: { kind: "turn", seat: mine } } } as never);
+    socket.receive({ ...s.message, seq: 102, room: { ...(s.message as { room: object }).room, birdwatch: { ...v, trick: [], lastTrick: { cards, winner: 3 }, turn: mine } } } as never);
+    act(() => clock.advance(3000));
+    draw();
+    // Still up: the snapshot after the trick brings the same one.
+    expect(root.querySelector("#bw-last")).not.toBeNull();
+    expect(store.state.room!.birdwatch!.playable!.length).toBeGreaterThan(0);
+    const button = [...root.querySelectorAll<HTMLButtonElement>(".bw-hand-card button")].find((b) => b.getAttribute("aria-disabled") !== "true")!;
+    act(() => {
+      button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    });
+    draw();
+    expect(store.state.pending).not.toBeNull();
+    expect(root.querySelector("#bw-last")).toBeNull();
     act(() => render(null, root));
     root.remove();
     store.stop();

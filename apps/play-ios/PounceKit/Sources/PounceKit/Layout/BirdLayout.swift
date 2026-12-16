@@ -12,6 +12,10 @@ import CoreGraphics
 /// `.handOnly` is a phone at a table a TV shows: the top band with a status line under it, the
 /// sill's room for the panels, and the hand, bigger. No cats, no strip.
 ///
+/// On a phone or iPad the last trick waits in the window's open middle (`lastArea`), over the sill
+/// and clear of the cats, until this phone plays again: a row of smaller cards in play order, each
+/// under the face of the cat that played it.
+///
 /// `.tv` is the TV across the room (1920 by 1080 points): every seat on the arc (seat 0 at the
 /// bottom, then in play order to its left), the sill in the middle, the score strip along the
 /// bottom with the turn banner over it. No hand, no controls.
@@ -45,6 +49,18 @@ public struct BirdLayout: Equatable, Sendable {
     public let cardSize: CGSize
     /// TV only: the turn banner's middle.
     public let banner: CGPoint
+    /// The longest a cat's name tag may be, before `tagRoom` cuts it.
+    public let maxTag: CGFloat
+    /// The last trick's plate, in the window's open middle (`.table` only; zero elsewhere, and
+    /// where no room is left: the trick goes straight to its winner there).
+    public let lastArea: CGRect
+    /// A card in the last trick, and the step from one card's middle to the next.
+    public let lastCard: CGSize
+    public let lastStep: CGFloat
+    /// The face over each last-trick card: the cat that played it.
+    public var lastFace: CGFloat { (lastCard.width * 0.5).rounded() }
+    /// The plate's padding around the cards and faces.
+    public static let lastPad: CGFloat = 6
 
     /// `others` is how many cats sit around the window (every seat on a TV). `handCount` sizes the
     /// hand's band (one row or two).
@@ -122,6 +138,86 @@ public struct BirdLayout: Equatable, Sendable {
             trumpBadge = CGPoint(x: sill.maxX - (roomy ? 34 : 22), y: sill.maxY - (roomy ? 34 : 22))
             bidChip = CGPoint(x: sill.minX + (roomy ? 48 : 34), y: sill.maxY - (roomy ? 34 : 22))
         }
+        maxTag = mode == .tv ? 360 : max(catSide * 1.9, 120)
+        let last = mode == .table
+            ? Self.lastPlate(window: window, sill: sill, cats: seatSpots, catSide: catSide, width: w, count: others + 1,
+                             maxCard: sillCard.width * 0.85)
+            : nil
+        lastArea = last?.plate ?? .zero
+        lastCard = last.map { CGSize(width: $0.card, height: ($0.card * Self.cardAspect).rounded()) } ?? .zero
+        lastStep = last?.step ?? 0
+    }
+
+    /// The last trick's plate: the biggest row of `count` cards (each with its cat's face over it)
+    /// that fits in the window over the sill, clear of every cat and of a short name tag under it.
+    /// Longer names are cut to stay clear of it (`tagRoom`). Nil when the cards would be too small
+    /// to read.
+    static func lastPlate(
+        window: CGRect, sill: CGRect, cats: [CGPoint], catSide c: CGFloat, width: CGFloat, count: Int, maxCard: CGFloat
+    ) -> (plate: CGRect, card: CGFloat, step: CGFloat)? {
+        guard count > 1, sill.width > 0 else { return nil }
+        let pad = lastPad
+        // A card, its face over it and the winner's lift: this many card widths tall.
+        let tall = cardAspect * 1.08 + 0.5 * 0.85
+        var boxes: [CGRect] = []
+        for s in cats {
+            // The cat with its count, dealer chip and partner heart; then a short name's tag.
+            boxes.append(CGRect(x: s.x - c * 0.7, y: s.y - c * 0.5, width: c * 1.4, height: c * 1.05))
+            let tag = min(c * 1.5, width - 16)
+            let left = max(8, min(s.x - tag / 2, width - 8 - tag))
+            boxes.append(CGRect(x: left, y: s.y - c * (0.5 + nameDrop) - c * 0.13 - 4, width: tag, height: c * (nameDrop + 0.13) + 4))
+        }
+        let bottom = sill.maxY + 8
+        let top = window.maxY - 10
+        let floors = [bottom] + boxes.map { $0.maxY + 6 }.filter { $0 > bottom && $0 < top }.sorted()
+        let ceilings = [top] + boxes.map { $0.minY - 6 }.filter { $0 > bottom && $0 < top }
+        let mid = window.midX
+        var best: (plate: CGRect, card: CGFloat, step: CGFloat)?
+        // Overlapped cards hide their point coins: they count as a tenth smaller.
+        var bestScore: CGFloat = 0
+        for f in floors {
+            for t in ceilings where t - f > 40 {
+                var half = window.width / 2 - 10
+                for b in boxes where b.minY < t && b.maxY > f {
+                    if b.minX <= mid, b.maxX >= mid { half = 0; break }
+                    half = min(half, b.minX > mid ? b.minX - mid - 6 : mid - b.maxX - 6)
+                }
+                let roomW = 2 * half - 2 * pad
+                let roomH = t - f - 2 * pad
+                guard roomW > 0, roomH > 0 else { continue }
+                // Side by side where they fit; else overlapped, each numeral and toy still showing.
+                let n = CGFloat(count - 1)
+                let apart = min(roomW / (1 + 1.06 * n), roomH / tall, maxCard)
+                let over = min(roomW / (1 + 0.62 * n), roomH / tall, maxCard)
+                let (card, ratio) = apart >= over * 0.9 ? (apart, 1.06) : (over, 0.62)
+                let cw = card.rounded(.down)
+                let score = ratio > 1 ? cw : cw * 0.9
+                guard cw >= 24, score > bestScore + 0.5 else { continue }
+                bestScore = score
+                let pw = cw * (1 + ratio * n) + 2 * pad
+                let ph = cw * tall + 2 * pad
+                let plate = CGRect(x: mid - pw / 2, y: (f + t) / 2 - ph / 2, width: pw, height: ph)
+                best = (plate.integral, cw, (cw * ratio).rounded())
+            }
+        }
+        return best
+    }
+
+    /// The last trick's cards' middles, left to right in play order (the winner's is lifted by the
+    /// scene).
+    public func lastSlots(count: Int) -> [CGPoint] {
+        guard count > 0, lastArea.width > 0 else { return [] }
+        let y = lastArea.minY + Self.lastPad + lastCard.height / 2
+        let x0 = lastArea.minX + Self.lastPad + lastCard.width / 2
+        return (0..<count).map { CGPoint(x: x0 + lastStep * CGFloat($0), y: y) }
+    }
+
+    /// The winner's card sits this much higher than the rest.
+    public var lastLift: CGFloat { (lastCard.height * 0.08).rounded() }
+
+    /// A last-trick face's middle, over the card at `slot` (`lifted`: the winner's).
+    public func lastFaceSpot(_ slot: CGPoint, lifted: Bool) -> CGPoint {
+        CGPoint(x: slot.x, y: slot.y + (lifted ? lastLift : 0) + lastCard.height / 2 + lastFace * 0.35)
     }
 
     /// Cats on the window's arc. A table puts them from the left edge over the top to the right
@@ -195,9 +291,29 @@ public struct BirdLayout: Equatable, Sendable {
         var room = (left: spot.x - 8, right: size.width - spot.x - 8)
         let middle = spot.y - catSide * 0.5 - tagHeight * 0.35
         let level = middle + tagHeight / 2 > sill.minY && middle - tagHeight / 2 < sill.maxY
-        guard level, sill.width > 0 else { return room }
+        // Clear of the last trick's plate, level with it, the same way.
+        if lastArea.width > 0, middle + tagHeight / 2 > lastArea.minY, middle - tagHeight / 2 < lastArea.maxY {
+            if spot.x < lastArea.minX { room.right = min(room.right, lastArea.minX - 8 - spot.x) }
+            if spot.x > lastArea.maxX { room.left = min(room.left, spot.x - lastArea.maxX - 8) }
+        }
+        guard level, sill.width > 0 else { return (max(room.left, 0), max(room.right, 0)) }
         if spot.x < sill.minX { room.right = min(room.right, sill.minX - 12 - spot.x) }
         if spot.x > sill.maxX { room.left = min(room.left, spot.x - sill.maxX - 12) }
+        return (max(room.left, 0), max(room.right, 0))
+    }
+
+    /// The room a seat's bid sign (up at its cat's right, `signHeight` tall) has on each side of
+    /// the cat's middle: to the screen's edge, and clear of the last trick's plate where it is
+    /// level with it. A sign with no room at the right goes to the left.
+    public func signRoom(at index: Int, signHeight: CGFloat) -> (left: CGFloat, right: CGFloat) {
+        guard seatSpots.indices.contains(index) else { return (0, 0) }
+        let spot = seatSpots[index]
+        var room = (left: spot.x - 8, right: size.width - spot.x - 8)
+        let middle = spot.y + catSide * 0.36
+        if lastArea.width > 0, middle + signHeight / 2 > lastArea.minY, middle - signHeight / 2 < lastArea.maxY {
+            if spot.x < lastArea.minX { room.right = min(room.right, lastArea.minX - 6 - spot.x) }
+            if spot.x > lastArea.maxX { room.left = min(room.left, spot.x - lastArea.maxX - 6) }
+        }
         return (max(room.left, 0), max(room.right, 0))
     }
 

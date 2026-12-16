@@ -75,6 +75,26 @@ final class BirdwatchTests: XCTestCase {
         XCTAssertTrue(el(app, "bird.scores.close").waitForExistence(timeout: Live.t(5)), "no score sheet")
     }
 
+    func testTheLastTrickWaitsInTheWindowUntilIPlay() {
+        let app = launch("bird-play")
+        // The trick before this one, up in the window.
+        let last = el(app, "bird.last")
+        XCTAssertTrue(last.waitForExistence(timeout: Live.t(5)), "no last trick")
+        XCTAssertTrue(last.label.hasPrefix("Last trick, Leo took it"), last.label)
+        // Playing a card puts it away; this trick, once done, rises in its place.
+        let playable = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'bird.card.' AND NOT (label CONTAINS[c] 'play')")).firstMatch
+        XCTAssertTrue(playable.waitForExistence(timeout: Live.t(3)), "no playable card")
+        playable.tap()
+        Thread.sleep(forTimeInterval: Live.pace(0.3))
+        playable.tap()
+        XCTAssertTrue(until(5) { last.exists && !last.label.contains("Leo took it") }, "no new last trick: \(last.label)")
+        XCTAssertTrue(last.label.contains("Otis"), last.label)
+        // A tap puts it away too.
+        last.tap()
+        XCTAssertTrue(until(3) { !last.exists }, "the last trick stayed")
+    }
+
     func testMoonBidsTheMostAtOnceUnderFriesenOnly() {
         let official = launch("bird-bid")
         XCTAssertTrue(el(official, "bird.bid.send").waitForExistence(timeout: Live.t(5)), "no bid panel")
