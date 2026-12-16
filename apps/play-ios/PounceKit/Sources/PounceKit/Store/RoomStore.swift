@@ -40,6 +40,8 @@ import Observation
     /// Why the phase is `needsUpdate`, when the server said (app updates design §4): the app is
     /// too old, or this table's game needs a newer one. Nil for a snapshot of another protocol.
     public private(set) var refusal: UpdateRefusal?
+    /// True once this phone has sent a real gameplay move or ink stroke in this room session.
+    public private(set) var acted = false
     /// -1 before the first snapshot.
     public private(set) var lastSeq = -1
     /// The seq up to which `room` holds every event's full effect (-1 before the first
@@ -142,6 +144,13 @@ import Observation
             case .tiles(let action): .actTiles(seat: seat, action: action, id: id)
             case .birdwatch(let action): .actBirdwatch(seat: seat, action: action, id: id)
             case .purrtrait(let action): .actPurrtrait(seat: seat, action: action, id: id)
+            }
+        }
+
+        var isForfeit: Bool {
+            switch self {
+            case .catTower(.forfeit), .tiles(.forfeit): true
+            default: false
             }
         }
     }
@@ -277,6 +286,7 @@ import Observation
     /// `last` marks the final message of a reply to `inkResend`.
     public func sendInk(seat: Seat, turn: String, ops: [InkOp], last: Bool = false, failed: @escaping @MainActor () -> Void = {}) {
         guard !isScreen, !ops.isEmpty else { return }
+        acted = true
         let message = ClientMessage.ink(seat: seat, turn: turn, ops: ops, last: last)
         callSocket(inOrder: true) { socket in
             do { try await socket.send(message) } catch { failed() }
@@ -285,6 +295,7 @@ import Observation
 
     private func act(seat: Seat, move: Move) -> Bool {
         guard !isScreen, !actionInFlight, phase == .playing else { return false }
+        if !move.isForfeit { acted = true }
         actionInFlight = true
         actToken += 1
         let token = actToken

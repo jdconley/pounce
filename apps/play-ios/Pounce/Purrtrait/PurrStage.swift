@@ -1,4 +1,5 @@
 import PounceKit
+import StoreKit
 import SwiftUI
 
 /// Purrtrait's table on a phone or an iPad (spec §11.2, §11.3): the drawer's word pick and easel,
@@ -11,6 +12,7 @@ struct PurrStage: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.requestReview) private var requestReview
     let session: RoomSession
     let connection: RoomStore.Connection
 
@@ -22,6 +24,13 @@ struct PurrStage: View {
     @State private var playAgain = PlayAgain()
     @State private var againTick = 0
     @State private var gameOff = false
+    @State private var sawLivePlay = false
+
+    private var ratingMoment: Bool {
+        guard !AppModel.stagedRun, let table, table.screen == .over, sawLivePlay, scenePhase == .active,
+              !menuOpen, !gotItOpen, !model.overlayShown, !table.mySeats.isEmpty else { return false }
+        return againState == nil || againState == .ask
+    }
 
     private var store: RoomStore { session.store }
     private var table: PurrTableModel? { store.room.flatMap(PurrTableModel.init(room:)) }
@@ -108,7 +117,20 @@ struct PurrStage: View {
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { endStroke() }
         }
-        .onChange(of: table?.screen == .over) { _, over in if over { model.tips.note(.gameOver) } }
+        .onChange(of: table != nil && table?.screen != .over, initial: true) { _, live in if live { sawLivePlay = true } }
+        .onChange(of: table?.screen == .over) { _, over in
+            guard over else { return }
+            model.tips.note(.gameOver)
+            if let table, !table.mySeats.isEmpty { model.noteCompletedPlay(code: session.code) }
+        }
+        .task(id: ratingMoment) {
+            guard ratingMoment else { return }
+            try? await Task.sleep(for: Pace.duration(.seconds(GameOverView.settles) + RatingPrompt.settleDelay))
+            guard !Task.isCancelled, ratingMoment, !AppModel.presentingSomething,
+                  model.shouldAskForRating() else { return }
+            model.noteRatingAsked()
+            requestReview()
+        }
         .onChange(of: store.rematch) { _, code in
             if let code, let go = playAgain.arrived(code: code) { model.openRematch(code: go, from: session.code) }
         }

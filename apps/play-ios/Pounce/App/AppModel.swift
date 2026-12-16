@@ -53,6 +53,9 @@ final class AppModel {
     /// What the App Store rating ask remembers (`RatingPrompt`): the first launch, finished games,
     /// the last ask.
     @ObservationIgnored let ratingStore: RatingStore
+    /// True once this session has real gameplay (a move at a table, a finished game, or a solved
+    /// Daily Dish puzzle), so Home can offer the App Store rating sheet on return.
+    var playedInSession = false
     /// Update awareness (app updates design): what is current, Home's card, tables behind an
     /// update, and the screen for a version the server no longer supports.
     let updates: UpdateModel
@@ -1769,6 +1772,9 @@ final class AppModel {
 
     func goHome() {
         guard people.owner != nil else { return }
+        if let activeRoom = room, activeRoom.store.acted || activeRoom.tumble != nil {
+            notePlayedTable(code: activeRoom.code)
+        }
         inviteShown = false
         closeRoom()
         cache = tableCache.all()

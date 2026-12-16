@@ -1,21 +1,21 @@
 import Foundation
 
 /// When Pounce asks for an App Store rating (the system sheet, never a screen of its own). It
-/// asks only the adult who owns this phone, alone on it, right after a game they won and watched
-/// end, and rarely: not on a new install, once per app version, and months apart. Apple caps the
-/// sheet too (three times a year); these rules are the stricter gate. The gear's "Rate Pounce"
-/// row opens `writeReviewURL` for anyone who wants to say something sooner.
+/// asks only an adult device right after a finished game, a finished Daily Dish puzzle, or
+/// returning to Home after playing, starting from the first session. It asks at most once per app
+/// version and at least 30 days apart; Apple caps the sheet too (three times a year). The gear's
+/// "Rate Pounce" row opens `writeReviewURL` for anyone who wants to say something sooner.
 public enum RatingPrompt {
     /// The App Store's review page for Pounce.
     public static let writeReviewURL = URL(string: "https://apps.apple.com/app/id6829560061?action=write-review")!
 
-    /// Finished games on this device before the first ask, the one just won included.
-    public static let minimumGames = 2
-    /// No ask this soon after the first launch.
-    public static let quietAfterFirstLaunch: TimeInterval = 3 * 24 * 60 * 60
+    /// Completed games, puzzles, or played tables on this device before the first ask, this one included.
+    public static let minimumGames = 1
+    /// First session is eligible as soon as the player finishes a game, puzzle, or turn.
+    public static let quietAfterFirstLaunch: TimeInterval = 0
     /// No ask this soon after the last one.
-    public static let quietAfterRequest: TimeInterval = 60 * 24 * 60 * 60
-    /// How long the game over screen holds still, with nothing over it, before the ask.
+    public static let quietAfterRequest: TimeInterval = 30 * 24 * 60 * 60
+    /// How long the end screen or Home holds still, with nothing over it, before the ask.
     public static let settleDelay: Duration = .milliseconds(1500)
 
     /// How the finished game went for this device.
@@ -74,18 +74,43 @@ public enum RatingPrompt {
         guard !input.staged else { return false }
         // Adults only: never a kitten or a teen, or a phone whose age isn't known.
         guard input.band == .adult else { return false }
-        // A real win the person just watched: not a loss, not a win by forfeit.
-        guard input.outcome == .won, input.sawItEnd else { return false }
-        // One person on this phone, and it is the owner: on a shared phone the winner may be anyone.
-        guard input.localHumans == 1, input.winnerIsOwner else { return false }
+        // A real game or puzzle that just finished (win or loss, solo or pass-and-play): never a forfeit.
+        guard input.outcome != .wonByForfeit, input.sawItEnd else { return false }
+        guard input.localHumans >= 1 else { return false }
         guard input.completedGames >= minimumGames else { return false }
         guard input.now.timeIntervalSince(input.firstLaunch) >= quietAfterFirstLaunch else { return false }
         if let last = input.lastRequest {
-            // Once per app version, and months apart whatever the version.
+            // Once per app version, and at least 30 days apart whatever the version.
             guard last.version != input.version else { return false }
             guard input.now.timeIntervalSince(last.at) >= quietAfterRequest else { return false }
         }
         return true
+    }
+
+    /// Ask now for a finished daily puzzle, a non-card game over, or returning to Home after playing.
+    public static func shouldAsk(
+        band: AgeBand?,
+        engaged: Bool,
+        completedPlays: Int,
+        firstLaunch: Date,
+        lastRequest: RatingRecord.Request?,
+        now: Date,
+        version: String,
+        staged: Bool
+    ) -> Bool {
+        shouldAsk(Input(
+            band: band,
+            outcome: .won,
+            sawItEnd: engaged,
+            localHumans: 1,
+            winnerIsOwner: true,
+            completedGames: completedPlays,
+            firstLaunch: firstLaunch,
+            lastRequest: lastRequest,
+            now: now,
+            version: version,
+            staged: staged
+        ))
     }
 
     /// The game is over for the table (the room closed it, or the game says so).

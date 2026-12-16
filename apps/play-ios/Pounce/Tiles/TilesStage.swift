@@ -1,4 +1,5 @@
 import PounceKit
+import StoreKit
 import SwiftUI
 
 /// What the tile game's scene tells its shell.
@@ -61,6 +62,7 @@ struct TilesStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     let session: RoomSession
     /// This phone's connection as the screen shows it.
     let connection: RoomStore.Connection
@@ -74,6 +76,14 @@ struct TilesStage: View {
     @State private var gameOff = false
     /// How the scene draws a table a TV shows (measured by `TilesChrome`); nil without a TV.
     @State private var tvFrame: TVFrame?
+    @State private var sawLivePlay = false
+
+    private var ratingMoment: Bool {
+        guard !AppModel.stagedRun, events.winners != nil, sawLivePlay, scenePhase == .active,
+              !events.menuOpen, !model.overlayShown,
+              let table, table.view.endReason != .forfeit, !table.mySeats.isEmpty else { return false }
+        return againState == nil || againState == .ask
+    }
 
     private var table: TilesTableModel? { session.store.room.flatMap(TilesTableModel.init(room:)) }
     private var pass: PassAndPlay { session.store.pass }
@@ -222,7 +232,22 @@ struct TilesStage: View {
         .animation(.easeOut(duration: 0.2).paced, value: localCats.map(\.seat))
         .animation(.easeOut(duration: 0.3).paced, value: events.winners)
         // A finished game: Home's Invite tip can come up next.
-        .onChange(of: events.winners != nil) { _, over in if over { model.tips.note(.gameOver) } }
+        .onChange(of: table?.isLive == true, initial: true) { _, live in if live { sawLivePlay = true } }
+        .onChange(of: events.winners != nil) { _, over in
+            guard over else { return }
+            model.tips.note(.gameOver)
+            if let table, table.view.endReason != .forfeit, !table.mySeats.isEmpty {
+                model.noteCompletedPlay(code: session.code)
+            }
+        }
+        .task(id: ratingMoment) {
+            guard ratingMoment else { return }
+            try? await Task.sleep(for: Pace.duration(.seconds(GameOverView.settles) + RatingPrompt.settleDelay))
+            guard !Task.isCancelled, ratingMoment, !AppModel.presentingSomething,
+                  model.shouldAskForRating() else { return }
+            model.noteRatingAsked()
+            requestReview()
+        }
         // The face-up stash's person gets the tips; none while a curtain, the menu or game over is up.
         .tipHost(.tiles, paused: curtainSeat != nil || events.menuOpen || events.winners != nil,
                  person: events.shown.flatMap { table?.room.seats[safe: $0]?.person?.id })

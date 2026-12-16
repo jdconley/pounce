@@ -1,4 +1,5 @@
 import PounceKit
+import StoreKit
 import SwiftUI
 
 /// Home, laid out like a game's hub: a player bar on top, what to play in the middle, the dock
@@ -27,6 +28,7 @@ struct HomeView: View {
     @Environment(AppModel.self) private var model
     @Environment(Settings.self) private var settings
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
 
     @State private var showPeople = false
     @State private var showSettings = false
@@ -55,6 +57,12 @@ struct HomeView: View {
 
     private var roomy: Bool { sizeClass == .regular }
 
+    private var ratingMoment: Bool {
+        !AppModel.stagedRun && model.playedInSession && scenePhase == .active
+            && !showPeople && !showSettings && !showArchived && !showRules
+            && !showPriming && !streakSignIn && !showSignInPrompt && !model.overlayShown
+    }
+
     var body: some View {
         GeometryReader { geo in
             // In reading order, which is VoiceOver's: the player bar, the column, the dock.
@@ -77,6 +85,14 @@ struct HomeView: View {
         // Tips wait while a sheet or a card covers Home.
         .tipHost(.home, paused: showPeople || showSettings || showArchived || showRules || showPriming || streakSignIn
             || showSignInPrompt || model.pass.sheetPresented || model.pass.kittenCardPresented)
+        .task(id: ratingMoment) {
+            guard ratingMoment else { return }
+            try? await Task.sleep(for: Pace.duration(RatingPrompt.settleDelay))
+            guard !Task.isCancelled, ratingMoment, !AppModel.presentingSomething,
+                  model.shouldAskForRating() else { return }
+            model.noteRatingAsked()
+            requestReview()
+        }
         .sheet(isPresented: $showPeople) {
             PeopleSheet()
                 .environment(model)

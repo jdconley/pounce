@@ -1,0 +1,2 @@
+marketing/**/*.png filter=lfs diff=lfs merge=lfs -text
+marketing/**/*.mp4 filter=lfs diff=lfs merge=lfs -text

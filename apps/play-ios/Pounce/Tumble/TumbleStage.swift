@@ -1,4 +1,5 @@
 import PounceKit
+import StoreKit
 import SwiftUI
 
 /// Toy Tumble's table for one session (spec §5.2 to §5.5): the SpriteKit scene, and over it only
@@ -9,6 +10,8 @@ struct TumbleStage: View {
     @Environment(AppModel.self) private var model
     @Environment(Settings.self) private var settings
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.requestReview) private var requestReview
     let session: RoomSession
     let connection: RoomStore.Connection
 
@@ -18,6 +21,13 @@ struct TumbleStage: View {
     @State private var playAgain = PlayAgain()
     @State private var againTick = 0
     @State private var now = Date()
+    @State private var sawLivePlay = false
+
+    private var ratingMoment: Bool {
+        guard !AppModel.stagedRun, over, sawLivePlay, scenePhase == .active,
+              !menuOpen, !model.overlayShown, mySeat != nil else { return false }
+        return againState == nil || againState == .ask
+    }
 
     private var room: RoomView? { session.store.room }
     private var view: TumbleView? { room?.tumble }
@@ -77,7 +87,20 @@ struct TumbleStage: View {
         .defersSystemGestures(on: .all)
         .persistentSystemOverlays(.hidden)
         .tipHost(.tumble, paused: menuOpen || over || view?.status != .playing)
-        .onChange(of: over) { _, isOver in if isOver { model.tips.note(.gameOver) } }
+        .onChange(of: !over && view != nil, initial: true) { _, live in if live { sawLivePlay = true } }
+        .onChange(of: over) { _, isOver in
+            guard isOver else { return }
+            model.tips.note(.gameOver)
+            if mySeat != nil { model.noteCompletedPlay(code: session.code) }
+        }
+        .task(id: ratingMoment) {
+            guard ratingMoment else { return }
+            try? await Task.sleep(for: Pace.duration(.seconds(GameOverView.settles) + RatingPrompt.settleDelay))
+            guard !Task.isCancelled, ratingMoment, !AppModel.presentingSomething,
+                  model.shouldAskForRating() else { return }
+            model.noteRatingAsked()
+            requestReview()
+        }
         .task {
             await TumbleArt.shared.prewarm()
             guard !Task.isCancelled else { return }
