@@ -86,3 +86,12 @@ Links to use everywhere:
 >
 > App Store: https://apps.apple.com/app/id6829560061 | Web: https://play.conleychaos.com
 > Happy to answer questions or share a few free offer codes if anyone wants to try it with family over the holidays.
+
+---
+
+## Music & Commercial-Use Licenses
+
+Both vertical promo videos use **CC0 1.0 Universal (Public Domain)** tracks — commercial use, paid ads, YouTube, TikTok, Instagram Reels, App Store previews, and redistribution are all permitted with no attribution required:
+
+- `reel-pounce-showcase-20s.mp4`: **Happy Clappy Loop** by OwlishMedia — [OpenGameArt](https://opengameart.org/content/happy-clappy-loop) (CC0 1.0 Universal)
+- `reel-gameplay-15s.mp4`: **Funked Up** by Joth — [OpenGameArt](https://opengameart.org/content/funked-up) (CC0 1.0 Universal)
