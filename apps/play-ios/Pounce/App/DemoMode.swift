@@ -497,6 +497,13 @@ actor DemoSocket: RoomSocketing {
         if hits, case .act(let seat, .hit(let card, let target, let side), _) = m { return hit(seat: seat, card: card, target: target, side: side) }
         if lays, case .act(let seat, .layDown(let groups), _) = m { return layDown(seat: seat, groups: groups) }
         if case .setLook(let rug, let back) = m { return setLook(rug: rug, back: back) }
+        if case .swapSeats(let a, let b) = m, room.status == .lobby, room.seats.indices.contains(a), room.seats.indices.contains(b) {
+            // As the server: the host's two seats trade places.
+            room.seats.swapAt(a, b)
+            seq += 1
+            continuation.yield(.message(.snapshot(protocol: PounceKit.protocolVersion, seq: seq, room: room)))
+            return
+        }
         if case .nudge(let seat) = m {
             // As the server: the nudge went, and this turn's is spent.
             try? await Task.sleep(for: Pace.duration(.milliseconds(300)))

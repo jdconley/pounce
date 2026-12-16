@@ -509,9 +509,10 @@
   object-fit: contain;
 }
 
-/* A cushion per seat; a player's cat walks on to theirs from the nearer side and hops in. */
+/* A cushion per seat, round the rug in play order (ring.ts); a player's cat walks on to theirs
+   from the nearer side and hops in. */
 .tv-seat {
-  --seat: calc(var(--u) * 250);
+  --seat: calc(var(--u) * 210);
   position: absolute;
   left: calc(var(--x) * 100%);
   top: calc(var(--y) * 100%);
@@ -521,10 +522,14 @@
   width: var(--seat);
   transform: translate(-50%, -50%);
   animation: tv-walk-on 900ms var(--ease-out) both;
+  /* A seat follows whoever sits in it (seatKeys): when the host swaps two, the cats glide. */
+  transition:
+    left 450ms var(--ease-out),
+    top 450ms var(--ease-out);
 }
 
 .crowded .tv-seat {
-  --seat: calc(var(--u) * 200);
+  --seat: calc(var(--u) * 170);
 }
 
 .tv-seat.open {
@@ -1273,5 +1278,6 @@
 
   .tv-seat {
     animation: fade-in 300ms ease-out both;
+    transition: none;
   }
 }

@@ -137,6 +137,14 @@ import Testing
 
     /// First-run funnel: a new player's Home shows one tip, not three in a row. The next waits
     /// for the next visit.
+    @Test func theHostArrangesTheTableBeforeStart() {
+        var director = TipDirector()
+        director.visit(.lobby)
+        let lobby = TipFacts(screen: .lobby, person: "a", visible: ["lobby.startReady", "lobby.arrange"])
+        #expect(director.update(lobby, seen: [], today: 1) == .lobbyArrange)
+        #expect(UITip.lobbyArrange.rule.learnedBy.contains("lobby.swapSeats"))
+    }
+
     @Test func homeAndTheLobbyShowOneTipAVisit() {
         var director = TipDirector()
         let all = newHome.union(["home.update", "home.gift"])

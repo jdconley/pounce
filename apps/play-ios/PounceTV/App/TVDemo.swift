@@ -14,7 +14,8 @@ import SwiftUI
 /// - `tv-shell`: the whole TV (`TVRoot`) on fake services. Home shows a link (and, with `-dish`,
 ///   Tonight's board's poster too); a poster makes a
 ///   table whose lobby is empty until the test says so: the first `Live.releaseDemo` seats
-///   everyone, the second starts the game, and `Live.endDemo` ends it.
+///   everyone, the second starts the game, and `Live.endDemo` ends it. `-make <game id>` presses
+///   that game's poster at launch (its lobby, for screenshots), with `-seats` at the table.
 /// - `tv-over` (`-seats` 2 to 6, default 4): the whole TV back at a Cat Tower table that just
 ///   finished, so game over shows over it (the App Store shot): three-digit scores, everyone on a
 ///   different level and cat, nobody left.
@@ -109,8 +110,9 @@ extension TVServices {
             link: { TVDemoLink() },
             socket: { code in
                 if TVDemoTables.isPurrtrait(code) { return TVPurrDemoSocket(seats: 6, lobby: true, code: code) }
+                let seats = CommandLine.arguments.firstIndex(of: "-seats").flatMap { CommandLine.arguments[safe: $0 + 1] }.flatMap(Int.init)
                 return TVDemoSocket(
-                    room: TVDemo.room(tiles: TVDemoTables.isTiles(code), birdwatch: TVDemoTables.isBirdwatch(code), code: code),
+                    room: TVDemo.room(tiles: TVDemoTables.isTiles(code), birdwatch: TVDemoTables.isBirdwatch(code), seats: seats, code: code),
                     lobby: true)
             },
             keep: MemoryScreenKeep())

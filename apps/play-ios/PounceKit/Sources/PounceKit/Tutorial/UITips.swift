@@ -112,6 +112,7 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
     case lobbyAdd = "ui.lobby.add"
     case lobbyShare = "ui.lobby.share"
     case lobbyStart = "ui.lobby.start"
+    case lobbyArrange = "ui.lobby.arrange"
     // The table's paw menu
     case menuLook = "ui.menu.look"
     case menuMove = "ui.menu.move"
@@ -177,6 +178,9 @@ public enum UITip: String, CaseIterable, Codable, Sendable {
         // The host's tray first: how the next player joins (first-run funnel).
         case .lobbyAdd: r(.lobby, "lobby.add", 95, learnedBy: ["lobby.seat"])
         case .lobbySeat: r(.lobby, "lobby.openSeat", 70, .after(.lobbyAdd), learnedBy: ["lobby.seat", "lobby.add"])
+        // The host, three cats in: seats are the table's play order (and Birdwatch's teams), so it
+        // comes before Start's tip, to match the real table first. Any swap learns it.
+        case .lobbyArrange: r(.lobby, "lobby.arrange", 101, learnedBy: ["lobby.swapSeats"])
         case .menuLook: r(.tableMenu, "menu.look", 80)
         case .menuMove: r(.tableMenu, "menu.move", 70)
         case .pouncePick: r(.pounce, "pounce.tile.0", 100, learnedBy: ["pounce.tile", "pounce.send"])
