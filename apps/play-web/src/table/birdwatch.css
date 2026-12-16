@@ -27,16 +27,18 @@
   --side: #4e13c4;
 }
 
+/* Feathers pink and bells lime (not Tuna Tiles' orange and yellow), to sit with the table's
+   violet, pink and sky. iOS matches: BirdCardFactory.suitColor. */
 .bface.feather {
-  --top: #ffb54d;
-  --base: var(--orange);
-  --side: #c25200;
+  --top: #ff7ac0;
+  --base: var(--magenta);
+  --side: #c2006b;
 }
 
 .bface.bell {
-  --top: #fff08a;
-  --base: #ffd21f;
-  --side: #e09a00;
+  --top: #c9ff6b;
+  --base: var(--lime);
+  --side: #5e9e00;
 }
 
 .bface.bird {
@@ -184,14 +186,14 @@
   display: none;
 }
 
-/* The sill: a painted ledge where the trick lands. */
+/* The sill: a deep violet ledge where the trick lands, as on iOS (BirdArt.sill). */
 .bw-sill {
   z-index: 2;
   pointer-events: none;
   border: 3px solid var(--ink);
   border-radius: 22px;
-  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.22), transparent 65%), linear-gradient(180deg, #ffb54d, #ff8a00 70%, #c25200);
-  box-shadow: inset 0 -10px 0 rgba(27, 11, 58, 0.25), 0 5px 0 var(--ink);
+  background: radial-gradient(ellipse at 50% 40%, rgba(255, 255, 255, 0.1), transparent 65%), linear-gradient(180deg, rgba(58, 24, 120, 0.9), rgba(42, 15, 92, 0.9) 70%, rgba(27, 11, 58, 0.9));
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.18), inset 0 -10px 0 rgba(27, 11, 58, 0.25), 0 5px 0 var(--ink);
 }
 
 .bw-table .cards {
@@ -645,11 +647,11 @@ div.bw-strip {
 }
 
 .bw-suit.feather {
-  background: linear-gradient(180deg, #ffb54d, var(--orange));
+  background: linear-gradient(180deg, #ff7ac0, var(--magenta));
 }
 
 .bw-suit.bell {
-  background: linear-gradient(180deg, #fff08a, #ffd21f);
+  background: linear-gradient(180deg, #c9ff6b, var(--lime));
 }
 
 .bw-suit.hint {

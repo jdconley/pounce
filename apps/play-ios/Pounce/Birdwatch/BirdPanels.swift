@@ -187,7 +187,7 @@ struct BirdTrumpPanel: View {
                     OutlinedText(BirdTableModel.suitName(suit).capitalized, size: max(13, side * 0.18), width: 2.5)
                 }
                 .frame(width: side, height: side * 0.92)
-                .background(BirdBoard(fill: Color(TilePieceFactory.color(suit)), corner: 18))
+                .background(BirdBoard(fill: Color(BirdCardFactory.suitColor(suit)), corner: 18))
                 .overlay {
                     if suit == hint {
                         RoundedRectangle(cornerRadius: 22).strokeBorder(Palette.yellow, lineWidth: 5)

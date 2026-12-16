@@ -4,7 +4,7 @@ import SwiftUI
 import UIKit
 
 /// Draws Birdwatch's 57 card faces once into textures (design §3.3), so a card is one sprite at
-/// runtime. Cat Tower's chunky card in Tuna Tiles' toy colours: a saturated body with a lit top and
+/// runtime. Cat Tower's chunky card in Birdwatch's own toy colours (`suitColor`): a saturated body with a lit top and
 /// a darker lip, the numeral big and white in the app's ink outline at the top left with the toy
 /// under it (what shows when cards overlap in a hand), the toy again large in the middle, and on
 /// a counter a gold seed badge with its points. The Bird has its own white face so it never passes
@@ -36,6 +36,37 @@ final class BirdCardFactory {
     nonisolated static let ink = UIColor(Palette.ink)
     nonisolated static let seedGold = UIColor(Color(hex: 0xFFC21A))
     nonisolated static let seedLight = UIColor(Color(hex: 0xFFE680))
+
+    // MARK: suit colours
+
+    /// A suit's colour on its cards, the trump picker and the score sheet. Fish and mice match
+    /// Tuna Tiles; feathers are pink and bells lime here, to sit with the table's violet, pink and
+    /// sky rather than the orange and yellow Tuna Tiles uses.
+    nonisolated static func suitColor(_ suit: BirdSuit) -> UIColor {
+        switch suit {
+        case .feather: UIColor(Palette.magenta)
+        case .bell: UIColor(Palette.lime)
+        default: TilePieceFactory.color(suit)
+        }
+    }
+
+    /// The darker lip of a suit's card.
+    nonisolated static func suitShade(_ suit: BirdSuit) -> UIColor {
+        switch suit {
+        case .feather: UIColor(Color(hex: 0xC2006B))
+        case .bell: UIColor(Color(hex: 0x5E9E00))
+        default: TilePieceFactory.shade(suit)
+        }
+    }
+
+    /// The lit top of a suit's card.
+    nonisolated static func suitLight(_ suit: BirdSuit) -> UIColor {
+        switch suit {
+        case .feather: UIColor(Color(hex: 0xFF7AC0))
+        case .bell: UIColor(Color(hex: 0xC9FF6B))
+        default: TilePieceFactory.light(suit)
+        }
+    }
 
     // MARK: faces
 
@@ -155,7 +186,7 @@ final class BirdCardFactory {
 
     nonisolated static func drawSuitFace(_ suit: BirdSuit, rank: Int, points: Int, in rect: CGRect) {
         let w = rect.width
-        let face = drawBody(in: rect, top: TilePieceFactory.light(suit), base: TilePieceFactory.color(suit), side: TilePieceFactory.shade(suit))
+        let face = drawBody(in: rect, top: suitLight(suit), base: suitColor(suit), side: suitShade(suit))
         let text = String(rank)
         // The corner index: what shows of a card under its neighbour (the left 40%).
         let indexX = face.minX + w * 0.2
@@ -241,7 +272,7 @@ final class BirdCardFactory {
         UIBezierPath(ovalIn: rect.insetBy(dx: 1, dy: 1)).fill()
         ink.setFill()
         UIBezierPath(ovalIn: disc).fill()
-        TilePieceFactory.color(suit).setFill()
+        suitColor(suit).setFill()
         UIBezierPath(ovalIn: disc.insetBy(dx: 5, dy: 5)).fill()
         UIColor.white.withAlphaComponent(0.25).setFill()
         UIBezierPath(ovalIn: CGRect(x: disc.minX + disc.width * 0.22, y: disc.minY + disc.height * 0.12, width: disc.width * 0.56, height: disc.height * 0.26)).fill()
