@@ -195,21 +195,21 @@ export const MEDIA = {
       "height": 344,
       "webp": [
         {
-          "src": "/static/birdwatch-200.c40eb0aa44.webp",
+          "src": "/static/birdwatch-200.bf4f59ccf2.webp",
           "w": 200
         },
         {
-          "src": "/static/birdwatch-400.f0043da6e0.webp",
+          "src": "/static/birdwatch-400.49ce1c2100.webp",
           "w": 400
         }
       ],
       "jpg": [
         {
-          "src": "/static/birdwatch-200.195f10d001.jpg",
+          "src": "/static/birdwatch-200.e971db9f76.jpg",
           "w": 200
         },
         {
-          "src": "/static/birdwatch-400.9ddb77791a.jpg",
+          "src": "/static/birdwatch-400.b7fd2026fe.jpg",
           "w": 400
         }
       ]
