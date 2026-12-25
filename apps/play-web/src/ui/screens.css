@@ -557,9 +557,12 @@
   position: fixed;
 }
 
+/* The bars only: a tip or an overlay in here sizes itself. */
 .lobby > header,
 .lobby > section,
-.lobby > div:not(.room-bg) {
+.lobby > .rug-stage,
+.lobby > .lobby-length,
+.lobby > .start-row {
   width: 100%;
   max-width: 720px;
 }
@@ -586,6 +589,16 @@
   min-height: 44px;
   letter-spacing: 0.14em;
   font-size: 1.15rem;
+}
+
+/* Cat Tower's length, over Start and as wide: what Start deals. */
+.lobby > .lobby-length {
+  max-width: 480px;
+}
+
+.lobby-length .bw-pill {
+  flex: 1 1 0;
+  max-width: none;
 }
 
 /* At least 240 px tall: when large text leaves the rug less than that, the screen scrolls rather

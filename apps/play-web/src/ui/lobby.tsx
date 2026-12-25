@@ -1,4 +1,5 @@
 import { parseRoomName } from "@pounce/play-api/room/names";
+import { FULL_LEVELS, SHORT_LEVELS } from "@pounce/play-api/rules/phases";
 import { useEffect, useState } from "preact/hooks";
 
 
@@ -7,7 +8,7 @@ import { titleOf } from "../lib/catalog";
 import { buzz } from "../lib/haptics";
 import { play } from "../lib/sound";
 import { reach } from "../store/app";
-import { catsMessage, inviteMessages, keepSeatOpen, mySeats, oneSeatPerDevice, practiceMessages, removeMessage, rulesMessage, seatToAdd, startClosingOpenSeats, startLit, startWords, swapMessage } from "../store/lobby";
+import { catsMessage, inviteMessages, keepSeatOpen, lengthMessage, lengthOf, mySeats, oneSeatPerDevice, practiceMessages, removeMessage, rulesMessage, seatToAdd, startClosingOpenSeats, startLit, startWords, swapMessage } from "../store/lobby";
 import { BwHowTo } from "../table/bw-help";
 import { lobbyRibbons, RULE_COPY, RULES_ORDER } from "../table/bw-model";
 import { PurrHowTo } from "../table/purr-help";
@@ -55,6 +56,8 @@ export function Lobby(props: {
   const words = startWords(room);
   const game = room.gameId ?? "cat-tower";
   const bird = game === "birdwatch";
+  const tower = game === "cat-tower";
+  const length = lengthOf(room);
   const rules = room.options && "rules" in room.options ? room.options.rules : "official";
   // Toy Tumble: one seat per device, and the House Cats' level once a cat is seated.
   const tumble = isTumble(room);
@@ -344,6 +347,30 @@ export function Lobby(props: {
           </button>
         </div>
       </section>
+
+      {tower ? (
+        <div class="lobby-length">
+          <div class="bw-pills" role="radiogroup" aria-label="Game length" id="ct-length">
+            {([SHORT_LEVELS, FULL_LEVELS] as const).map((n) => (
+              <button
+                type="button"
+                role="radio"
+                aria-checked={n === length}
+                class={`bw-pill ${n === length ? "on" : ""}`}
+                disabled={!host && n !== length}
+                onClick={() => {
+                  if (!host || n === length) return;
+                  play("pop", 0.5);
+                  buzz("tap");
+                  store.send(lengthMessage(n));
+                }}
+              >
+                {n} levels
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div class="start-row">
         {swapFrom !== null ? (

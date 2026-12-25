@@ -16,7 +16,7 @@ private func lobby(_ kinds: [SeatKind], mine: Set<Seat> = [0], status: RoomStatu
 @Suite struct FirstTableTests {
     @Test func aFirstTableSeatsAHouseCatSoStartIsLit() {
         let fresh = lobby([.human, .open, .closed, .closed])
-        #expect(fresh.firstTableMessages == [.configure(seat: 1, kind: .bot)])
+        #expect(fresh.firstTableMessages == [.setOptions(RoomOptions(levels: 3)), .configure(seat: 1, kind: .bot)])
         #expect(!fresh.startLit)
         // With the House Cat in, Start deals.
         let ready = lobby([.human, .bot, .closed, .closed])
@@ -30,7 +30,7 @@ private func lobby(_ kinds: [SeatKind], mine: Set<Seat> = [0], status: RoomStatu
         #expect(lobby([.human, .closed, .closed, .closed]).firstTableMessages == nil, "no open seat")
         #expect(lobby([.human, .open, .closed, .closed], status: .playing).firstTableMessages == nil)
         // Two people on this phone (pass and play) still get a House Cat.
-        #expect(lobby([.human, .human, .open, .closed], mine: [0, 1]).firstTableMessages == [.configure(seat: 2, kind: .bot)])
+        #expect(lobby([.human, .human, .open, .closed], mine: [0, 1]).firstTableMessages == [.setOptions(RoomOptions(levels: 3)), .configure(seat: 2, kind: .bot)])
     }
 
     @Test func startIsLitWithTwoCatsEvenWithASeatStillOpen() {

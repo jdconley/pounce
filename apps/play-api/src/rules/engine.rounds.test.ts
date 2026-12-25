@@ -410,3 +410,20 @@ describe("a decided game ends early", () => {
     expect(events.at(-1)).toEqual({ kind: "gameOver", winners: [0] });
   });
 });
+
+describe("a short game", () => {
+  test("ends when a seat finishes level 3; a full game plays on", () => {
+    const at = { phase: [2, 2, 1], scores: [10, 0, 0] };
+    const short = goOut(makeState({ ...at, levels: 3 })).state;
+    expect(short.status).toBe("gameOver");
+    expect(short.phase).toEqual([3, 2, 1]);
+    expect(short.winners).toEqual([0]);
+    expect(goOut(makeState(at)).state.status).toBe("roundOver");
+  });
+
+  test("a hand already decided stops early at the short game's last level too", () => {
+    const decided = { phase: [2, 1, 0], scores: [0, 100, 300], hands: [[tabby(4), tabby(5)], [tabby(7)], [tabby(10)]] };
+    expect(outcomeDecided(makeState({ ...decided, levels: 3 }))).toBe(true);
+    expect(outcomeDecided(makeState(decided))).toBe(false);
+  });
+});

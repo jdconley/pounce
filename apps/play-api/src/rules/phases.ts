@@ -20,6 +20,20 @@ export const PHASES: readonly (readonly Requirement[])[] = [
   [set(5), set(3)],
 ];
 
+/** What a full game is played to: every phase. */
+export const FULL_LEVELS = 10;
+/** A short game: sets and a run, in about a quarter of a full game's turns (docs/game-brief.md). */
+export const SHORT_LEVELS = 3;
+
+/** What a table chose in its lobby: how many phases to play to. */
+export type CatTowerOptions = { levels: typeof SHORT_LEVELS | typeof FULL_LEVELS };
+
+/** The phases a seat finishes to end the game: a game or a lobby that says nothing plays them all. */
+export const levelsOf = (s: { levels?: number } | null | undefined): number => s?.levels ?? FULL_LEVELS;
+
+/** The level a seat shows (1 up): the one it is on, or the last once it has finished. */
+export const levelShown = (phase: number | undefined, levels: number): number => Math.min((phase ?? 0) + 1, levels);
+
 /**
  * Validate a lay-down against a phase. `groups` must be in `PHASES[phaseIndex]`
  * order and share no cards. Returns the built groups, or null if anything is

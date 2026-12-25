@@ -1,7 +1,7 @@
 import PounceKit
 import SwiftUI
 
-/// All ten phases under the scoreboard: each in plain words, every seat's cat and name on the
+/// Every phase of the game under the scoreboard: each in plain words, every seat's cat and name on the
 /// phase it is working on (a laid badge once it laid it this round), the focus seat's phase lit orange
 /// and the phases it has climbed past checked off. Shows what everyone is collecting, for
 /// choosing what to discard.
@@ -12,7 +12,7 @@ struct PhaseLadderView: View {
     var body: some View {
         VStack(spacing: 8) {
             OutlinedText(
-                String(localized: "Levels", comment: "Scoreboard: the heading over all ten levels"),
+                String(localized: "Levels", comment: "Scoreboard: the heading over the game's levels"),
                 size: 28, fill: Palette.orange, width: 4)
                 .accessibilityAddTraits(.isHeader)
             ForEach(ladder.rungs, id: \.index) { rung in

@@ -1011,7 +1011,7 @@ final class TableScene: SKScene {
         let center = CGPoint(x: layout.rug.midX, y: layout.rug.midY)
         let pieces = [
             TVMoment.title(name: SeatInfo.name(model.room, seat), seat: seat, unit: u),
-            TVMoment.level(min((game.phase[safe: seat] ?? 0) + 1, 10), unit: u),
+            TVMoment.level(game.level(of: seat), unit: u),
         ]
         // Warmed as the table opened; were they not, the moment shows once they're drawn.
         TVArt.shared.whenReady(pieces) { [weak self] textures in

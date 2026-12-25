@@ -170,6 +170,16 @@ public struct GameView: Codable, Equatable, Sendable {
     /// Seats that forfeited (spec §5.13): out of the game for good, last place, never given a
     /// turn. All false from a server that predates forfeits.
     public var forfeited: [Bool]
+    /// How many levels win: set only on a short game (nil is all ten). Read `levelCount`.
+    public var levels: Int?
+
+    /// How many levels this game has: a cat that finishes the last one wins.
+    public var levelCount: Int { levels.map { min(max($0, 1), Rules.phases.count) } ?? Rules.phases.count }
+
+    /// The level to show for `seat`, 1...`levelCount`: the one it is on, or the last once done.
+    public func level(of seat: Seat) -> Int {
+        min(max(phase.indices.contains(seat) ? phase[seat] : 0, 0) + 1, levelCount)
+    }
 
     /// True when `seat` forfeited.
     public func isOut(_ seat: Seat) -> Bool { forfeited.indices.contains(seat) && forfeited[seat] }
@@ -179,7 +189,7 @@ public struct GameView: Codable, Equatable, Sendable {
         discardTop: CardID?, discardCount: Int, phase: [Int], scores: [Int], laid: [[Group]?],
         handCounts: [Int], hands: [Seat: [CardID]], pendingSkip: [Bool], winners: [Seat],
         endReason: GameEndReason? = nil,
-        forfeited: [Bool]? = nil
+        forfeited: [Bool]? = nil, levels: Int? = nil
     ) {
         self.round = round
         self.dealer = dealer
@@ -198,11 +208,12 @@ public struct GameView: Codable, Equatable, Sendable {
         self.winners = winners
         self.endReason = endReason
         self.forfeited = forfeited ?? Array(repeating: false, count: phase.count)
+        self.levels = levels
     }
 
     private enum CodingKeys: String, CodingKey {
         case round, dealer, turn, step, status, deckCount, discardTop, discardCount, phase, scores
-        case laid, handCounts, hands, pendingSkip, winners, endReason, forfeited
+        case laid, handCounts, hands, pendingSkip, winners, endReason, forfeited, levels
     }
 
     public init(from decoder: any Decoder) throws {
@@ -225,6 +236,7 @@ public struct GameView: Codable, Equatable, Sendable {
         // Older servers send none; a newer server's unknown reason reads as none too.
         endReason = (try? c.decodeIfPresent(String.self, forKey: .endReason)).flatMap(GameEndReason.init(rawValue:))
         forfeited = try c.decodeIfPresent([Bool].self, forKey: .forfeited) ?? Array(repeating: false, count: phase.count)
+        levels = (try? c.decodeIfPresent(Int.self, forKey: .levels)) ?? nil
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -246,6 +258,7 @@ public struct GameView: Codable, Equatable, Sendable {
         try c.encode(winners, forKey: .winners)
         try c.encodeIfPresent(endReason, forKey: .endReason)
         try c.encode(forfeited, forKey: .forfeited)
+        try c.encodeIfPresent(levels, forKey: .levels)
     }
 }
 
@@ -353,6 +366,12 @@ public struct RoomView: Codable, Equatable, Sendable {
 
     /// The room plays Birdwatch. Decided by `gameId` alone, so a room in its lobby says so too.
     public var isBirdwatch: Bool { gameId == GameID.birdwatch }
+
+    /// The room plays Cat Tower: no `gameId` (an older server) says so too.
+    public var isCatTower: Bool { gameId == nil || gameId == GameID.catTower }
+
+    /// Cat Tower's length: the game's, else the lobby's options (all ten by default).
+    public var towerLevels: Int { game?.levelCount ?? (options?.levels == Rules.shortLevels ? Rules.shortLevels : Rules.phases.count) }
 
     /// The room plays Purrtrait (the TV is the easel). Decided by `gameId` alone.
     public var isPurrtrait: Bool { gameId == GameID.purrtrait }

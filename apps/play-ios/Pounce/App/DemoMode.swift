@@ -116,7 +116,21 @@ enum DemoMode: String {
     var room: RoomView {
         var room = baseRoom
         if room.look == nil, ![.replay, .celebrate, .handoff].contains(self) { room.look = .standard }
-        return Self.longNames(room)
+        return Self.longNames(Self.short(room))
+    }
+
+    /// `-demo-short` (any Cat Tower demo): the table plays 3 levels, every cat on one of them.
+    static func short(_ room: RoomView, arguments: [String] = CommandLine.arguments) -> RoomView {
+        guard arguments.contains("-demo-short"), room.isCatTower else { return room }
+        var room = room
+        room.options = RoomOptions(levels: Rules.shortLevels)
+        room.game?.levels = Rules.shortLevels
+        if let game = room.game {
+            room.game?.phase = game.phase.enumerated().map { seat, phase in
+                game.winners.contains(seat) ? Rules.shortLevels : phase % Rules.shortLevels
+            }
+        }
+        return room
     }
 
     /// `-demo-long-names` (any demo, for the fit screenshots): every seat a person with a
@@ -501,6 +515,13 @@ actor DemoSocket: RoomSocketing {
         if case .swapSeats(let a, let b) = m, room.status == .lobby, room.seats.indices.contains(a), room.seats.indices.contains(b) {
             // As the server: the host's two seats trade places.
             room.seats.swapAt(a, b)
+            seq += 1
+            continuation.yield(.message(.snapshot(protocol: PounceKit.protocolVersion, seq: seq, room: room)))
+            return
+        }
+        if case .setOptions(let options) = m, room.status == .lobby {
+            // As the server: the host's choice, for everyone.
+            room.options = options
             seq += 1
             continuation.yield(.message(.snapshot(protocol: PounceKit.protocolVersion, seq: seq, room: room)))
             return

@@ -3,15 +3,15 @@
 /// down. The card count rides on a mini card back on the other corner, so the two never read
 /// alike.
 public struct PhaseMark: Hashable, Sendable {
-    /// 1...`Rules.phases.count`; nil once every phase is done.
+    /// 1...the game's last level; nil once every phase is done.
     public let number: Int?
     /// Laid this round's phase down (never once every phase is done).
     public let laid: Bool
 
-    /// `index` as in `GameView.phase` (0 = phase 1, `Rules.phases.count` or more = done).
-    public init(index: Int, laid: Bool) {
+    /// `index` as in `GameView.phase` (0 = phase 1, `levels` or more = done).
+    public init(index: Int, laid: Bool, levels: Int = Rules.phases.count) {
         let i = max(index, 0)
-        number = i < Rules.phases.count ? i + 1 : nil
+        number = i < levels ? i + 1 : nil
         self.laid = number != nil && laid
     }
 
@@ -19,7 +19,7 @@ public struct PhaseMark: Hashable, Sendable {
     public static func seat(_ seat: Seat, in game: GameView) -> PhaseMark? {
         guard game.phase.indices.contains(seat) else { return nil }
         let laid = game.laid.indices.contains(seat) && game.laid[seat] != nil
-        return PhaseMark(index: game.phase[seat], laid: laid)
+        return PhaseMark(index: game.phase[seat], laid: laid, levels: game.levelCount)
     }
 
     /// Every phase is done (the chip wears a trophy).

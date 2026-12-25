@@ -63,7 +63,7 @@ extension TableScene {
             hand: handFrame,
             yarn: cardFrame { $0 == .yarn }, cucumber: cardFrame { $0 == .cucumber },
             cats: cats.isNull ? nil : CGRect(x: cats.minX, y: cats.minY - 36, width: cats.width, height: cats.height + 38),
-            openTower: tower.isOpen ? TowerNode.openFrame(layout) : nil,
+            openTower: tower.isOpen ? tower.openFrame(layout) : nil,
             edge: CGRect(x: 0, y: zone.midY - 70, width: 26, height: 140))
         return TableCoach(
             context: context, person: person, busy: animating || store.actionInFlight || discardHold != nil, anchors: anchors)

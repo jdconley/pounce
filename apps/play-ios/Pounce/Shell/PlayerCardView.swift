@@ -245,7 +245,7 @@ struct PlayerCardOverlay: View {
         HStack(spacing: 10 * scale) {
             stat(
                 caption: String(localized: "Level", comment: "Player card: the level tile's caption"),
-                value: card.phaseText == nil ? "10" : String(card.phase + 1), id: "player.phase"
+                value: card.phaseText == nil ? String(card.levels) : String(card.phase + 1), id: "player.phase"
             ) {
                 ZStack {
                     Image(ArtName.shelfBadge).resizable().frame(width: 48 * scale, height: 48 * scale)

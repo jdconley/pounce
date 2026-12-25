@@ -10,6 +10,7 @@ import type { GameModule } from "./module";
 import type { BirdAction, BirdError, BirdEvent, BirdOptions } from "../birdwatch/engine";
 import type { PurrAction, PurrError, PurrEvent, PurrOptions } from "../purrtrait/engine";
 import type { Action, ApplyError, GameEvent } from "../rules/engine";
+import type { CatTowerOptions } from "../rules/phases";
 import type { TilesAction, TilesError, TilesEvent } from "../tiles/engine";
 
 /** Every game a room can hold, by its stable id. */
@@ -47,8 +48,8 @@ export type GameError = ApplyError | TilesError | BirdError | PurrError | Tumble
 export type AnyGameEvent = GameEvent | TilesEvent | BirdEvent | PurrEvent;
 /** What a table may choose in its lobby, for the games that have a choice. */
 export type GameOptions = BirdOptions;
-/** Options of any game the wire types: Birdwatch's rule set or Purrtrait's. `GameOptions` stays Birdwatch's, which is all the web player draws. */
-export type AnyGameOptions = BirdOptions | PurrOptions;
+/** Options of any game the wire types: Birdwatch's rule set, Purrtrait's, or Cat Tower's length. `GameOptions` stays Birdwatch's, which is all the web player draws. */
+export type AnyGameOptions = BirdOptions | PurrOptions | CatTowerOptions;
 /**
  * What a room keeps of its lobby's choice, for every game that has one. Toy Tumble's (`{cats}`)
  * is sent in the same `options` field, outside the wire's `AnyGameOptions` for the reason above.

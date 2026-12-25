@@ -144,11 +144,11 @@ private func lobby(_ kinds: [SeatKind], mine: Set<Seat> = [0]) -> TableModel {
 
     @Test func practiceSeatsAHouseCatClosesTheRestAndStarts() {
         let fresh = lobby([.human, .open, .closed, .closed, .closed, .closed])
-        #expect(fresh.practiceMessages == [.configure(seat: 1, kind: .bot), .start])
+        #expect(fresh.practiceMessages == [.setOptions(RoomOptions(levels: 3)), .configure(seat: 1, kind: .bot), .start])
         let wide = lobby([.human, .open, .open, .closed, .closed, .closed])
-        #expect(wide.practiceMessages == [.configure(seat: 1, kind: .bot), .configure(seat: 2, kind: .closed), .start])
+        #expect(wide.practiceMessages == [.setOptions(RoomOptions(levels: 3)), .configure(seat: 1, kind: .bot), .configure(seat: 2, kind: .closed), .start])
         let shut = lobby([.human, .closed, .closed, .closed, .closed, .closed])
-        #expect(shut.practiceMessages == [.configure(seat: 1, kind: .bot), .start])
+        #expect(shut.practiceMessages == [.setOptions(RoomOptions(levels: 3)), .configure(seat: 1, kind: .bot), .start])
     }
 
     @Test func practiceIsOnlyForATableWithNobodyElse() {
@@ -156,7 +156,7 @@ private func lobby(_ kinds: [SeatKind], mine: Set<Seat> = [0]) -> TableModel {
         #expect(lobby([.human, .human, .open, .closed, .closed, .closed]).practiceMessages == nil)
         // Two people on this one phone may still practice together against the House Cat.
         let two = lobby([.human, .human, .open, .closed, .closed, .closed], mine: [0, 1])
-        #expect(two.practiceMessages == [.configure(seat: 2, kind: .bot), .start])
+        #expect(two.practiceMessages == [.setOptions(RoomOptions(levels: 3)), .configure(seat: 2, kind: .bot), .start])
         #expect(TableModel(room: makeRoom()).practiceMessages == nil)  // not in the lobby
     }
 }

@@ -183,7 +183,7 @@ struct HowToGuide {
             Section(
                 title: String(localized: "The goal", comment: "Rules sheet section"), color: Palette.violet,
                 lines: [
-                    String(localized: "Climb the cat tower. It has ten shelves, one for each level.", comment: "Rules: goal"),
+                    String(localized: "Climb the cat tower, one shelf for each level. The host picks 3 levels or all 10.", comment: "Rules: goal"),
                     String(localized: "Lay down your level in a round to climb a shelf. If you don't, you try it again next round.", comment: "Rules: goal"),
                 ]),
             Section(
@@ -218,7 +218,7 @@ struct HowToGuide {
             Section(
                 title: String(localized: "Winning", comment: "Rules sheet section"), color: Palette.sky,
                 lines: [
-                    String(localized: "The first cat to finish all ten levels wins. If two finish together, the lower score wins.", comment: "Rules: winning"),
+                    String(localized: "The first cat to finish every level wins. If two finish together, the lower score wins.", comment: "Rules: winning"),
                 ]),
             Section(
                 title: String(localized: "Ending early", comment: "Rules sheet section"), color: Palette.teal,

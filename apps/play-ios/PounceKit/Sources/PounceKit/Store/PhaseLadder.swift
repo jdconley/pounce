@@ -1,4 +1,4 @@
-/// All ten phases with every seat on the one it is working on (the tower sheet): what each
+/// Every phase of the game (ten, or a short game's three) with every seat on the one it is working on (the tower sheet): what each
 /// player is collecting, at a glance.
 public struct PhaseLadder: Equatable, Sendable {
     public struct Rung: Equatable, Sendable {
@@ -25,14 +25,14 @@ public struct PhaseLadder: Equatable, Sendable {
     /// The ladder for `model`'s game. A seat past the last phase sits on the last one, done.
     public init(model: TableModel, focus: Seat?) {
         let phases = model.game?.phase ?? []
-        let last = Rules.phases.count - 1
+        let last = (model.game?.levelCount ?? Rules.phases.count) - 1
         let laidSeats = model.game?.laid ?? []
         self.focus = focus.flatMap { phases.indices.contains($0) ? $0 : nil }
         laid = Set(phases.indices.filter { seat in
             phases[seat] > last || (laidSeats.indices.contains(seat) && laidSeats[seat] != nil)
         })
         let focusPhase = self.focus.map { phases[$0] }
-        rungs = Rules.phases.indices.map { i in
+        rungs = (0...last).map { i in
             Rung(
                 index: i, text: Rules.describe(phase: i),
                 seats: phases.indices.filter { min(max(phases[$0], 0), last) == i },

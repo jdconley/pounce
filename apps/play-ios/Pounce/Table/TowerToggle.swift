@@ -17,7 +17,7 @@ extension TableScene {
     /// The tower's tap area: the tab, or the open tower with its panel.
     var towerFrame: CGRect {
         guard let layout else { return .zero }
-        return tower.isOpen ? TowerNode.openFrame(layout) : layout.towerTab
+        return tower.isOpen ? tower.openFrame(layout) : layout.towerTab
     }
 
     /// A tap on the tower (`table.tower`): opens it, or, open, shows the scoreboard.
@@ -72,7 +72,7 @@ extension TableScene {
             let pickled = pickled.seats(in: game)
             value = game.phase.indices.map { seat in
                 let words = String(
-                    localized: "\(SeatInfo.name(model.room, seat)), level \(min(game.phase[seat] + 1, 10))",
+                    localized: "\(SeatInfo.name(model.room, seat)), level \(game.level(of: seat))",
                     comment: "VoiceOver: one seat on the open cat tower, e.g. 'Mia, level 3'")
                 return pickled.contains(seat)
                     ? words + ", " + String(localized: "pickled", comment: "VoiceOver: a Cucumber skips this player's turn")

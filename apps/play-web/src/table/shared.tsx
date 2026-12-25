@@ -2,6 +2,7 @@
  * Pieces both tables use: cards in flight, the pass-the-device curtain, the round's results, and the
  * Cards/Table switch of a phone whose table is on a TV.
  */
+import { levelShown } from "@pounce/play-api/rules/phases";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 
@@ -125,7 +126,7 @@ export function Curtain(props: { name: string; cat: number; onReveal: () => void
 }
 
 /** The round's results (Celebrations.swift): points, and who climbs a shelf. */
-export function RoundOver(props: { seats: RoomView["seats"]; ev: Extract<GameEvent, { kind: "roundOver" }>; mine: number[] }) {
+export function RoundOver(props: { seats: RoomView["seats"]; ev: Extract<GameEvent, { kind: "roundOver" }>; mine: number[]; levels: number }) {
   const { ev } = props;
   const rows = props.seats.flatMap((s, i) => (s.kind === "human" || s.kind === "bot" ? [i] : []));
   return (
@@ -140,7 +141,7 @@ export function RoundOver(props: { seats: RoomView["seats"]; ev: Extract<GameEve
                 <Cat cat={seatCat(props.seats[s])} pose={up ? "leap" : "idle"} size={44} />
                 <span class="who">{seatName(props.seats[s])}</span>
                 <span class="pts">{ev.points[s] ? `+${ev.points[s]}` : "0"}</span>
-                <span class="climb">{up ? `Level ${Math.min((ev.phase[s] ?? 0) + 1, 10)}` : "Stays"}</span>
+                <span class="climb">{up ? `Level ${levelShown(ev.phase[s], props.levels)}` : "Stays"}</span>
               </li>
             );
           })}

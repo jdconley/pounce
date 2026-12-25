@@ -3,6 +3,8 @@
  * a laptop, a wide monitor. Pure geometry from the table's size and what is on it, so it is
  * tested without a browser and computed once per change, never per frame.
  */
+import { FULL_LEVELS } from "@pounce/play-api/rules/phases";
+
 import type { Rect } from "./drag";
 import type { Pose } from "./motion";
 
@@ -73,6 +75,25 @@ export type CtLayout = {
 };
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(Math.max(v, lo), hi);
+
+/**
+ * Where a tower's shelves and cats go in its `rect`, from its top edge: `shelfTop(i)` for shelf i
+ * (0 at the bottom), `catTop(level)` for a cat on it (`levels`: finished, over the top shelf).
+ * Ten shelves fill it; fewer stand at the bottom, a cat and a half apart at most.
+ */
+export function towerLevels(rect: { w: number; h: number }, levels: number) {
+  const thick = (rect.h / 11) * 0.7;
+  const cat = rect.w * 0.78;
+  if (levels >= FULL_LEVELS) {
+    const step = rect.h / (levels + 1);
+    return { thick, cat, shelfTop: (i: number) => rect.h - (i + 1.2) * step, catTop: (level: number) => rect.h - (level + 1.15) * step };
+  }
+  // The last shelf's number hangs 10 px under it, and a finished cat still fits over the top one.
+  const floor = rect.h - thick - 10;
+  const step = Math.min((floor - cat) / levels, rect.w * 1.5);
+  const shelfTop = (i: number) => floor - i * step;
+  return { thick, cat, shelfTop, catTop: (level: number) => shelfTop(level) - cat + thick * 0.45 };
+}
 
 /**
  * How far past its width a tower `w` wide reaches: its shelves' numbers (`.tower .shelf i`, 10 px

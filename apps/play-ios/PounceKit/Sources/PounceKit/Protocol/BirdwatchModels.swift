@@ -92,14 +92,17 @@ public struct RoomOptions: Codable, Equatable, Sendable {
     public var cats: TumbleCats?
     /// Purrtrait's seconds a turn (45, 60 or 90).
     public var timer: Int?
+    /// Cat Tower's length: 3 levels, or all 10 (nil too).
+    public var levels: Int?
 
-    public init(rules: BirdRules? = nil, cats: TumbleCats? = nil, timer: Int? = nil) {
+    public init(rules: BirdRules? = nil, cats: TumbleCats? = nil, timer: Int? = nil, levels: Int? = nil) {
         self.rules = rules
         self.cats = cats
         self.timer = timer
+        self.levels = levels
     }
 
-    private enum CodingKeys: String, CodingKey { case rules, cats, timer }
+    private enum CodingKeys: String, CodingKey { case rules, cats, timer, levels }
 
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -107,6 +110,7 @@ public struct RoomOptions: Codable, Equatable, Sendable {
         rules = (try? c.decodeIfPresent(String.self, forKey: .rules)).flatMap(BirdRules.init(rawValue:))
         cats = (try? c.decodeIfPresent(String.self, forKey: .cats)).flatMap(TumbleCats.init(rawValue:))
         timer = (try? c.decodeIfPresent(Int.self, forKey: .timer)) ?? nil
+        levels = (try? c.decodeIfPresent(Int.self, forKey: .levels)) ?? nil
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -114,6 +118,7 @@ public struct RoomOptions: Codable, Equatable, Sendable {
         try c.encodeIfPresent(rules, forKey: .rules)
         try c.encodeIfPresent(cats, forKey: .cats)
         try c.encodeIfPresent(timer, forKey: .timer)
+        try c.encodeIfPresent(levels, forKey: .levels)
     }
 }
 

@@ -2,9 +2,10 @@ import PounceKit
 import SpriteKit
 import UIKit
 
-/// The cat tower down the left edge: base, 10 shelves with number badges, the top cushion,
+/// The cat tower down the left edge: base, a shelf for each level (10, or a short game's 3)
+/// with number badges, the top cushion,
 /// and each seat's mini cat head on the shelf of its current phase. A seat that finished
-/// phase 10 sits on the top cushion; once the game is over the winners there wear a crown in
+/// the last phase sits on the top cushion; once the game is over the winners there wear a crown in
 /// the `celebrate` pose with the sunburst behind them.
 ///
 /// Folded by default (`isOpen` false): only `tab` shows, a squat tower on a chip at the
@@ -44,8 +45,10 @@ final class TowerNode: SKNode {
     private let structure = SKNode()
     private let heads = SKNode()
     private let sunburst = SKSpriteNode(texture: TableArt.table(ArtName.sunburst))
-    private var builtFor: CGRect?
+    private var builtFor: TableLayout.Tower?
     private var layout: TableLayout?
+    /// How many shelves this game's tower has: ten, or a short game's three.
+    private(set) var levels = TableLayout.shelfCount
     private var topCenter: CGPoint = .zero
     private var headNodes: [Seat: SKNode] = [:]
     private var headKeys: [Seat: Int] = [:]
@@ -55,7 +58,7 @@ final class TowerNode: SKNode {
     /// Each head's ring and its cucumber badge, for a pickled seat (`update`'s `pickled`).
     private var rings: [Seat: SKSpriteNode] = [:]
     private var pickles: [Seat: SKSpriteNode] = [:]
-    /// The shelf each head is drawn on (`shelfCount` = the top cushion).
+    /// The shelf each head is drawn on (`levels` = the top cushion).
     private var shelves: [Seat: Int] = [:]
 
     /// The mini cat heads' size (`TableLayout.towerHeadSize`).
@@ -92,7 +95,8 @@ final class TowerNode: SKNode {
     /// ring, the terrified face and the cucumber badge, as their cats in the bar do.
     func update(model: TableModel, layout: TableLayout, pickled: Set<Seat> = []) {
         self.layout = layout
-        if builtFor != layout.towerFrame || tabBuiltFor != layout.towerTab { build(layout) }
+        levels = model.room.towerLevels
+        if builtFor != layout.tower(levels: levels) || tabBuiltFor != layout.towerTab { build(layout) }
         let foot = CGPoint(x: layout.towerFrame.midX, y: layout.towerFrame.minY)
         body.position = foot
         content.position = CGPoint(x: -foot.x, y: -foot.y)
@@ -119,7 +123,7 @@ final class TowerNode: SKNode {
         // Seats sharing a shelf sit side by side.
         var byShelf: [Int: [Seat]] = [:]
         for seat in seats {
-            byShelf[min(game.phase[seat], TableLayout.shelfCount), default: []].append(seat)
+            byShelf[min(game.phase[seat], levels), default: []].append(seat)
         }
         for (shelf, group) in byShelf {
             for (j, seat) in group.enumerated() {
@@ -158,7 +162,7 @@ final class TowerNode: SKNode {
     /// The head node of a seat.
     func head(for seat: Seat) -> SKNode? { headNodes[seat] }
 
-    /// Where a seat's head sits, in this node's space: `shelf` 0...9, or `shelfCount` for the
+    /// Where a seat's head sits, in this node's space: `shelf` from 0, or `levels` for the
     /// top cushion; `index` of `count` heads sharing it.
     func spot(shelf: Int, index: Int, of count: Int) -> CGPoint {
         guard let layout else { return .zero }
@@ -166,12 +170,12 @@ final class TowerNode: SKNode {
         let k = grown
         let spread = min(14 * k, (layout.towerFrame.width - size) / CGFloat(max(count - 1, 1)))
         let dx = (CGFloat(index) - CGFloat(count - 1) / 2) * spread
-        if shelf >= TableLayout.shelfCount {
+        if shelf >= levels {
             let wide = min(22 * k, layout.towerFrame.width * 0.5)
             let topDx = (CGFloat(index) - CGFloat(count - 1) / 2) * wide
             return CGPoint(x: topCenter.x + topDx, y: topCenter.y + 8 * k)
         }
-        let center = layout.shelf(shelf)
+        let center = layout.tower(levels: levels).shelf(shelf)
         return CGPoint(x: center.x + dx - 4 * k, y: center.y + 12 * k)
     }
 
@@ -193,18 +197,18 @@ final class TowerNode: SKNode {
     // MARK: open and fold
 
     /// The open tower's tap area, in this node's space: the tower and its backing panel.
-    static func openFrame(_ layout: TableLayout) -> CGRect {
-        panelRect(layout).intersection(CGRect(origin: .zero, size: layout.size))
+    func openFrame(_ layout: TableLayout) -> CGRect {
+        Self.panelRect(layout.tower(levels: levels)).intersection(CGRect(origin: .zero, size: layout.size))
     }
 
-    /// The phase the tab wears (0-based, `shelfCount` or more: finished), nil for none.
+    /// The phase the tab wears (0-based, `levels` or more: finished), nil for none.
     func showPhase(_ phase: Int?) {
-        let shown = phase.map { min(max($0, 0), TableLayout.shelfCount) }
+        let shown = phase.map { min(max($0, 0), levels) }
         guard shown != tabPhase || tabBadge.texture == nil else { return }
         tabPhase = shown
         tabBadge.isHidden = shown == nil
         guard let shown, tabChipHeight > 0 else { return }
-        let texture = CardFaceFactory.shared.phaseChip(PhaseMark(index: shown, laid: false), height: tabChipHeight)
+        let texture = CardFaceFactory.shared.phaseChip(PhaseMark(index: shown, laid: false, levels: levels), height: tabChipHeight)
         tabBadge.texture = texture
         tabBadge.size = texture.size()
         // Top right of the tower, its left end over the tower's middle.
@@ -214,7 +218,7 @@ final class TowerNode: SKNode {
     /// What the tab's chip shows (DEBUG and tests): "P4", "done", nil when hidden.
     var tabPhaseText: String? {
         guard !tabBadge.isHidden, let tabPhase else { return nil }
-        return PhaseMark(index: tabPhase, laid: false).text ?? "done"
+        return PhaseMark(index: tabPhase, laid: false, levels: levels).text ?? "done"
     }
 
     /// The open or fold motion running now, if any (`settled` waits for it).
@@ -301,12 +305,12 @@ final class TowerNode: SKNode {
     // MARK: Shelf leap
 
     /// Shelf leap (spec §9.1): anticipation squat, an arc up to shelf `to` (the top cushion
-    /// for `to >= shelfCount`), a squash landing, a star burst and the gold shelf badge with
+    /// for `to >= levels`), a squash landing, a star burst and the gold shelf badge with
     /// the new phase number popping beside the cat, `sfx-leap` and the celebrate haptic.
     /// Reduce Motion: the head fades out and back in on its new shelf, the badge fades in.
     func leap(seat: Seat, from: Int, to: Int) async {
         guard let director, let head = headNodes[seat], let face = faces[seat] else { return }
-        let target = min(max(to, 0), TableLayout.shelfCount)
+        let target = min(max(to, 0), levels)
         let others = shelves.filter { $0.key != seat && $0.value == target }.count
         let start = head.position
         let end = spot(shelf: target, index: others, of: others + 1)
@@ -356,13 +360,13 @@ final class TowerNode: SKNode {
         }
     }
 
-    /// The big gold `shelf-badge` with the new phase number (a trophy past phase 10).
+    /// The big gold `shelf-badge` with the new phase number (a trophy past the last phase).
     private func popBadge(phase: Int, beside point: CGPoint, in fx: SKNode, director: AnimationDirector, reduce: Bool) async {
         let d: CGFloat = 84 * director.fxScale
         let badge = SKSpriteNode(texture: TableArt.table(ArtName.shelfBadge), size: CGSize(width: d, height: d))
         badge.position = CGPoint(x: point.x + d * 0.95, y: point.y + d * 0.45)
         badge.zPosition = 6
-        if phase >= TableLayout.shelfCount {
+        if phase >= levels {
             let trophy = SKSpriteNode(texture: TableArt.image(ArtName.iconTrophy), size: CGSize(width: d * 0.56, height: d * 0.56))
             trophy.position = CGPoint(x: 0, y: -d * 0.06)
             trophy.zPosition = 0.01
@@ -403,7 +407,7 @@ final class TowerNode: SKNode {
         let reduce = UIAccessibility.isReduceMotionEnabled
         let t = CelebrationTiming.self
         var items: [(SKAction, SKNode)] = []
-        let top = TableLayout.shelfCount
+        let top = levels
         let onTop = winners.filter { headNodes[$0] != nil }
         for (i, seat) in onTop.enumerated() {
             guard let head = headNodes[seat], let crown = crowns[seat] else { continue }
@@ -511,16 +515,17 @@ final class TowerNode: SKNode {
     /// The open tower's backing panel, in tower space: a little past the tower's sides (its
     /// shelf badges stick out right) and ends, running off the left edge. The top leaves room
     /// for a (crowned) head on the top cushion.
-    private static func panelRect(_ layout: TableLayout) -> CGRect {
-        let f = layout.towerFrame
+    private static func panelRect(_ tower: TableLayout.Tower) -> CGRect {
+        let f = tower.frame
         return CGRect(x: f.minX - 16, y: f.minY - 6, width: f.width + 16 + 12, height: f.height + 6 + 18)
     }
 
     private func build(_ layout: TableLayout) {
-        builtFor = layout.towerFrame
+        let tower = layout.tower(levels: levels)
+        builtFor = tower
         tabBuiltFor = layout.towerTab
         buildTab(layout)
-        let panelFrame = Self.panelRect(layout)
+        let panelFrame = Self.panelRect(tower)
         panel.texture = Self.panelTexture(panelFrame.size)
         panel.size = panelFrame.size
         panel.position = CGPoint(x: panelFrame.midX, y: panelFrame.midY)
@@ -534,14 +539,14 @@ final class TowerNode: SKNode {
             faces.removeAll()
             crowns.removeAll()
         }
-        let frame = layout.towerFrame
+        let frame = tower.frame
         let w = frame.width
         let base = SKSpriteNode(texture: TableArt.table(ArtName.towerBase), size: CGSize(width: w, height: w * 34 / 44))
         base.position = CGPoint(x: frame.midX, y: frame.minY + base.size.height / 2 - 4)
         base.zPosition = 0
         structure.addChild(base)
-        for i in 0..<TableLayout.shelfCount {
-            let c = layout.shelf(i)
+        for i in 0..<levels {
+            let c = tower.shelf(i)
             let shelf = SKSpriteNode(texture: TableArt.table(ArtName.towerShelf), size: CGSize(width: w, height: w * 30 / 44))
             shelf.position = CGPoint(x: c.x, y: c.y - 6)
             shelf.zPosition = 0.1 + CGFloat(i) * 0.1
@@ -562,9 +567,8 @@ final class TowerNode: SKNode {
             structure.addChild(badge)
         }
         let top = SKSpriteNode(texture: TableArt.table(ArtName.towerTop), size: CGSize(width: w, height: w * 40 / 44))
-        let topShelf = layout.shelf(TableLayout.shelfCount - 1)
-        let step = frame.height / CGFloat(TableLayout.shelfCount)
-        top.position = CGPoint(x: frame.midX, y: min(topShelf.y + step * 0.75, frame.maxY - top.size.height / 2 + 6))
+        let topShelf = tower.shelf(levels - 1)
+        top.position = CGPoint(x: frame.midX, y: min(topShelf.y + tower.step * 0.75, frame.maxY - top.size.height / 2 + 6))
         top.zPosition = 1.5
         structure.addChild(top)
         topCenter = top.position

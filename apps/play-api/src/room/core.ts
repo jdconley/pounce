@@ -37,11 +37,12 @@ import type {
   ServerMessage,
 } from "../protocol";
 import type { Action, ApplyError, CatTowerState, GameEvent, Seat } from "../rules/engine";
+import type { CatTowerOptions } from "../rules/phases";
 import type { Rng, Seed } from "../rules/rng";
 import type { CatTowerView } from "../rules/view";
 import type { TumbleClient } from "../tumble/wire";
 
-export type CatTowerModule = GameModule<CatTowerState, Action, CatTowerView, GameEvent, ApplyError>;
+export type CatTowerModule = GameModule<CatTowerState, Action, CatTowerView, GameEvent, ApplyError, CatTowerOptions>;
 
 export type SeatInfo = {
   kind: SeatKind;

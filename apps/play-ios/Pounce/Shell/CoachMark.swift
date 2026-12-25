@@ -184,7 +184,7 @@ enum CoachCopy {
             return (
                 String(localized: "Hi, \(coach.person.name)!", comment: "Coach: the first tip's title, with the player's name"),
                 String(
-                    localized: "Lay down your level each round to climb. First to finish all ten wins.",
+                    localized: "Lay down your level each round to climb. First to finish every level wins.",
                     comment: "Coach: the goal of Cat Tower, pointing at the tower"))
         case .draw:
             return (

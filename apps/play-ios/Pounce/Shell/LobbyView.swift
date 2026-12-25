@@ -63,6 +63,8 @@ struct LobbyView: View {
     private var isBird: Bool { room?.isBirdwatch == true }
     private var isTumble: Bool { room?.isTumble == true }
     @State private var cats: TumbleCats = .easy
+    /// Cat Tower's length as shown (3 or 10), ahead of the server's answer.
+    @State private var levels = Rules.phases.count
 
     private var room: RoomView? { session.store.room }
     private var table: TableModel? { session.model }
@@ -137,6 +139,7 @@ struct LobbyView: View {
         .animation(.easeOut(duration: 0.15).paced, value: swapFrom)
         .onChange(of: room?.options?.rules, initial: true) { _, next in if let next, next != rules { rules = next } }
         .onChange(of: room?.options?.cats, initial: true) { _, next in if let next, next != cats { cats = next } }
+        .onChange(of: room?.towerLevels, initial: true) { _, next in if let next, next != levels { levels = next } }
         .coordinateSpace(.named("lobby"))
         // Tips wait while a seat menu, a sheet or the start question is up.
         .tipHost(.lobby, paused: menuSeat != nil || picker != nil || sharing || renaming || confirmingStart || !interactive)
@@ -577,6 +580,21 @@ struct LobbyView: View {
         .wiggle(trigger: wiggles[.rules, default: 0])
     }
 
+    // MARK: Cat Tower's length
+
+    /// 3 levels or all 10: the host taps one, everyone else sees which. Over Start, as it is what
+    /// Start deals.
+    private var lengthPills: some View {
+        ChoicePills(
+            options: [Rules.shortLevels, Rules.phases.count], picked: $levels,
+            enabled: room?.youAreHost == true && interactive, words: TowerWords.length,
+            id: "lobby.length", optionID: { String($0) }
+        ) { next in
+            session.send(.setOptions(RoomOptions(levels: next)))
+        }
+        .frame(maxWidth: 300)
+    }
+
     // MARK: start
 
     /// Under the rug: what the table is waiting for in words (nothing when it's ready), the ways
@@ -606,6 +624,7 @@ struct LobbyView: View {
                 }
                 if seated {
                     seatControls(table)
+                    if table.room.isCatTower { lengthPills }
                     let ready = table.startLit
                     // Waiting: a muted violet pill, never a desaturated orange (that reads beige).
                     // Ready: hot orange with a white rim around the gold play icon so it reads.

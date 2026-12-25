@@ -69,7 +69,7 @@ extension TableModel {
         let free = room.seats.indices.filter { room.seats[$0].kind == .open } + room.seats.indices.filter { room.seats[$0].kind == .closed }
         let bots = Array(free.prefix(max(neededPlayers - playerCount, 1)))
         let others = blockingSeats.filter { !bots.contains($0) }
-        return bots.map { .configure(seat: $0, kind: .bot) } + others.map { .configure(seat: $0, kind: .closed) } + [.start]
+        return shortGame + bots.map { .configure(seat: $0, kind: .bot) } + others.map { .configure(seat: $0, kind: .closed) } + [.start]
     }
 }
 
@@ -90,7 +90,14 @@ extension TableModel {
               firstOpenSeat != nil else { return nil }
         // Birdwatch needs three House Cats beside the host to deal.
         let open = blockingSeats.prefix(max(neededPlayers - playerCount, 1))
-        return open.map { .configure(seat: $0, kind: .bot) }
+        return shortGame + open.map { .configure(seat: $0, kind: .bot) }
+    }
+
+    /// A first game and a practice game are Cat Tower's short one, so the first win comes in
+    /// minutes. Nothing to send for another game, for a guest, or when it is short already.
+    private var shortGame: [ClientMessage] {
+        guard room.isCatTower, room.youAreHost, room.towerLevels != Rules.shortLevels else { return [] }
+        return [.setOptions(RoomOptions(levels: Rules.shortLevels))]
     }
 
     /// Someone is being invited (a QR code on screen, a link sent): the seat they will take. An

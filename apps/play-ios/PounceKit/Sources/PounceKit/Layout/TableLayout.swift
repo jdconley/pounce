@@ -690,6 +690,34 @@ public struct TableLayout: Sendable {
         return CGPoint(x: towerFrame.midX, y: towerFrame.minY + step * (CGFloat(i) + 0.5))
     }
 
+    /// The tower a game of `levels` draws: ten shelves fill `towerFrame`; fewer stand on its foot,
+    /// a cat and a half of the tower's width apart at most, the top cushion over the last one.
+    public func tower(levels: Int) -> Tower {
+        guard levels < Self.shelfCount else {
+            return Tower(frame: towerFrame, step: towerFrame.height / CGFloat(Self.shelfCount), levels: Self.shelfCount)
+        }
+        let n = CGFloat(max(levels, 1))
+        let cushion = towerFrame.width * 14 / 44
+        let step = min(towerFrame.width * 1.5, (towerFrame.height - cushion) / (n + 0.25))
+        let height = step * (n + 0.25) + cushion
+        return Tower(
+            frame: CGRect(x: towerFrame.minX, y: towerFrame.minY, width: towerFrame.width, height: height),
+            step: step, levels: max(levels, 1))
+    }
+
+    /// Where a tower and its shelves stand (`tower(levels:)`).
+    public struct Tower: Equatable, Sendable {
+        public let frame: CGRect
+        public let step: CGFloat
+        public let levels: Int
+
+        /// Shelf center, 0 (bottom) ... `levels - 1` (top).
+        public func shelf(_ index: Int) -> CGPoint {
+            let i = min(max(index, 0), levels - 1)
+            return CGPoint(x: frame.midX, y: frame.minY + step * (CGFloat(i) + 0.5))
+        }
+    }
+
     /// `count` equal tray slots across `traysFrame`, left to right, with gaps between.
     public func trayFrames(count: Int) -> [CGRect] {
         guard count > 0, arrangement != .tv else { return [] }

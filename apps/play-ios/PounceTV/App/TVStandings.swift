@@ -42,7 +42,7 @@ enum TVStandings {
             if out(seat) {
                 detail = String(localized: "Left", comment: "TV game over: a player who left the game before it ended")
             } else if let game {
-                let level = min((game.phase[safe: seat] ?? 0) + 1, Rules.phases.count)
+                let level = game.level(of: seat)
                 let score = game.scores[safe: seat] ?? 0
                 detail = String(
                     localized: "Level \(level) · \(score)",

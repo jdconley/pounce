@@ -51,7 +51,7 @@ const supportHtml = (newer: readonly string[]): string =>
 <li>When you have your level, lay it down. Then you can add cards to any group on the table.</li>
 <li>End your turn with one discard. A Cucumber makes the next cat skip a turn.</li>
 <li>When someone runs out of cards, the round ends. Cards left in your hand cost points. Made your level? Your cat climbs a shelf.</li>
-<li>Finish level 10 first to win.</li>
+<li>Finish level 10 first to win. Short on time? In a browser, the host can pick 3 levels in the lobby.</li>
 </ul>
 </section>
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { ctControllerLayout } from "../src/table/ct-controller-layout";
-import { ctLayout, fan, towerReach, trayLabelRect, trayPoses, tvMenu } from "../src/table/ct-layout";
+import { ctLayout, fan, towerReach, trayLabelRect, trayPoses, tvMenu, towerLevels } from "../src/table/ct-layout";
 import { tilesLayout } from "../src/table/tiles-layout";
 
 const portrait = { top: 47, right: 0, bottom: 34, left: 0 };
@@ -592,5 +592,23 @@ describe("Cat Tower trays: the count is never under the cards", () => {
     expect(at(1.625).w).toBeGreaterThan(at(1).w);
     const tablet = ctControllerLayout({ width: 820, height: 1180, insets: { top: 24, right: 0, bottom: 20, left: 0 }, handCount: 8, trays: 2, step: "play" });
     expect(tablet.trayLabel.font).toBeGreaterThan(at(1).font);
+  });
+});
+
+describe("the tower's shelves", () => {
+  test("a full game's ten fill the tower as they always did", () => {
+    const { shelfTop, catTop } = towerLevels({ w: 36, h: 330 }, 10);
+    expect(shelfTop(0)).toBeCloseTo(330 - 36);
+    expect(catTop(0)).toBeCloseTo(330 - 1.15 * 30);
+  });
+
+  test("a short game's shelves and cats stay inside it, a finished cat too, with no cat over another shelf", () => {
+    for (const rect of [{ w: 34, h: 120 }, { w: 36, h: 330 }, { w: 64, h: 700 }, { w: 150, h: 990 }]) {
+      const { shelfTop, catTop, thick, cat } = towerLevels(rect, 3);
+      expect(shelfTop(0) + thick).toBeLessThanOrEqual(rect.h);
+      expect(catTop(3)).toBeGreaterThanOrEqual(0);
+      if (rect.h > 200) for (const level of [0, 1, 2]) expect(catTop(level)).toBeGreaterThanOrEqual(shelfTop(level + 1) + thick * 0.5);
+      expect(catTop(1) + cat).toBeGreaterThan(shelfTop(1));
+    }
   });
 });

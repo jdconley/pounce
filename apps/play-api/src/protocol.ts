@@ -429,7 +429,7 @@ export type OptionsParser = (raw: unknown) => AnyGameOptions | null;
 
 type Parsers = { parseAction: ActionParser; parseAim: AimParser; parseOptions: OptionsParser };
 
-/** Cat Tower and the tile game have no options: every `setOptions` is a bad message. */
+/** The tile game has no options: every `setOptions` is a bad message. */
 const NO_OPTIONS: OptionsParser = () => null;
 
 /**
