@@ -122,7 +122,7 @@ func changes(from commit: String) -> [String] {
       "Pounce/Table", "Pounce/Tiles", "Pounce/Birdwatch", "Pounce/Tumble",
       "Pounce/Purrtrait/PurrEaselView.swift", "Pounce/Purrtrait/PurrWords.swift",
       "Pounce/App/FrameWork.swift", "Pounce/App/MainThreadWatchdog.swift", "Pounce/App/Autoplay.swift",
-      "Pounce/Design/ArtName.swift", "Pounce/Design/FadeGroup.swift", "Pounce/Design/GroupOpacity.swift",
+      "Pounce/Design/ArtName.swift", "Pounce/Design/ChoicePills.swift", "Pounce/Design/FadeGroup.swift", "Pounce/Design/GroupOpacity.swift",
       "Pounce/Design/Haptics.swift", "Pounce/Design/Juice.swift", "Pounce/Design/NameTag.swift",
       "Pounce/Design/OutlinedText.swift", "Pounce/Design/Pace.swift", "Pounce/Design/Palette.swift",
       "Pounce/Design/QRTile.swift", "Pounce/Design/Settings.swift", "Pounce/Design/SignalGlyph.swift",

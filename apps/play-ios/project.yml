@@ -201,6 +201,7 @@ targets:
       - path: Pounce/App/MainThreadWatchdog.swift
       - path: Pounce/App/Autoplay.swift
       - path: Pounce/Design/ArtName.swift
+      - path: Pounce/Design/ChoicePills.swift
       - path: Pounce/Design/FadeGroup.swift
       - path: Pounce/Design/GroupOpacity.swift
       - path: Pounce/Design/Haptics.swift

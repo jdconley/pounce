@@ -338,7 +338,7 @@ struct LobbyView: View {
     private var rug: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height / 0.86)
-            let cushion = side * 0.25
+            let cushion = Self.cushionWidth(side: side, height: geo.size.height, seats: room.map { TableRing.lobby($0.seats).ring.count } ?? 0)
             ZStack {
                 Image(ArtName.rug)
                     .resizable()
@@ -418,7 +418,7 @@ struct LobbyView: View {
         // so the bottom seat needs more room under it than the top one over it.
         let center = CGPoint(x: size.width / 2, y: size.height * 0.47)
         let rx = side * 0.33
-        let ry = min(side * 0.3, size.height * 0.28)
+        let ry = Self.ringHeight(side: side, height: size.height)
         var out: [Int: CGPoint] = [:]
         for (k, i) in ring.enumerated() {
             out[i] = TableRing.point(TableRing.angle(k, of: ring.count, bottom: bottom), center: center, rx: rx, ry: ry)
@@ -427,6 +427,18 @@ struct LobbyView: View {
             out[add] = TableRing.point(TableRing.addAngle(of: ring.count, bottom: bottom), center: center, rx: rx * 0.6, ry: ry * 0.6)
         }
         return out
+    }
+
+    /// The ring's radius up and down the rug.
+    private static func ringHeight(side: CGFloat, height: CGFloat) -> CGFloat { min(side * 0.3, height * 0.28) }
+
+    /// A quarter of the rug. With six seats two sit one above the other, a ring's radius apart,
+    /// and the lower cat's ears stay clear of the name (`nameRoom`) over them: a name doesn't
+    /// shrink with the rug, so on a small phone the cats do.
+    private static func cushionWidth(side: CGFloat, height: CGFloat, seats: Int) -> CGFloat {
+        let nameRoom: CGFloat = 22
+        let full = side * 0.25
+        return seats < 6 ? full : min(full, ringHeight(side: side, height: height) - nameRoom)
     }
 
     private var rugCenter: CGPoint { CGPoint(x: rugFrame.midX, y: rugFrame.midY) }

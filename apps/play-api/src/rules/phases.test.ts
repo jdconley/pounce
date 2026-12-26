@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { matchPhase, PHASES } from "./phases";
+import { FULL_LEVELS, levelShown, levelsOf, matchPhase, PHASES, SHORT_LEVELS } from "./phases";
 
 // Card ids (see cards.ts): tabby v = v-1, tuxedo v = 23+v, calico v = 47+v,
 // gray v = 71+v (e.g. tabby 3 = id 2, tuxedo 7 = id 30); 96-103 = Yarn.
@@ -75,3 +75,19 @@ describe("PHASES", () => {
   });
 });
 
+
+describe("how long a game is", () => {
+  test("a full game is every phase, and is what a game that says nothing plays", () => {
+    expect(FULL_LEVELS).toBe(PHASES.length);
+    expect(levelsOf(undefined)).toBe(FULL_LEVELS);
+    expect(levelsOf({})).toBe(FULL_LEVELS);
+    expect(levelsOf({ levels: SHORT_LEVELS })).toBe(3);
+  });
+
+  test("a seat shows the level it is on, and the last one once it has finished", () => {
+    expect(levelShown(undefined, 3)).toBe(1);
+    expect(levelShown(1, 3)).toBe(2);
+    expect(levelShown(3, 3)).toBe(3);
+    expect(levelShown(10, 10)).toBe(10);
+  });
+});
