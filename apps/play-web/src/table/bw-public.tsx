@@ -16,7 +16,7 @@ import { play } from "../lib/sound";
 import { BirdFace, SuitIcon } from "./bw-faces";
 import { cardLabel, ribbonOf, sideName, sides, signOf, SUIT_WORD, type CardId } from "./bw-model";
 import { bump, transformOf, type Motion, type Pose } from "./motion";
-import { seatCat, seatName, SeatAvatar } from "./seat";
+import { seatCat, seatName, SeatAvatar, seatStyle } from "./seat";
 
 import type { BwLayout } from "./bw-layout";
 import type { RoomStore } from "../store/room";
@@ -163,7 +163,7 @@ export function BwPublic(props: BwPublicProps) {
             style={{
               transform: `translate3d(${at.x - L.avatar / 2}px, ${at.y - L.avatar / 2 - 4}px, 0)`,
               ["--ribbon" as string]: ribbon ?? "transparent",
-              ["--seat-w" as string]: `${rect?.w ?? L.avatar}px`,
+              ...seatStyle(rect?.w ?? L.avatar, L.seatTag),
             }}
           >
             <SeatAvatar seat={s} info={room.seats[s]} size={L.avatar} turn={live && v.turn === s} count={v.handCounts[s]} label={seatLabel(room, v, s, sign?.text)} />

@@ -110,8 +110,9 @@ export function CatTowerTable(props: { store: RoomStore; state: RoomState; sound
         trays: showTrays ? reqs.length : 0,
         laid: laidRows,
         text,
+        strip: Boolean(props.topInset),
       }),
-    [size.width, size.height, insets, opponents.join(), ordered.length, showTrays, reqs.length, JSON.stringify(laidRows), text],
+    [size.width, size.height, insets, opponents.join(), ordered.length, showTrays, reqs.length, JSON.stringify(laidRows), text, props.topInset],
   );
 
   // Clear what this device held in place once the server answers.
