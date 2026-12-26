@@ -98,6 +98,7 @@ final class FirstRunTests: XCTestCase {
             XCTAssertTrue(el(app, way).exists, "no \(way) in the tray")
         }
         XCTAssertTrue(el(app, "lobby.code").exists, "no room code")
+        XCTAssertTrue(until(5) { self.el(app, "lobby.length.3").isSelected }, "a first table should be a quick game")
         el(app, "lobby.qr").tap()
         XCTAssertTrue(el(app, "lobby.qrcode").waitForExistence(timeout: Live.t(5)), "no QR code")
         let seat2 = el(app, "lobby.seat.2")
