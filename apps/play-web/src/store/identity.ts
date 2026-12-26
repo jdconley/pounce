@@ -44,7 +44,14 @@ export function randomName(not?: string): string {
   return pool[Math.floor(Math.random() * pool.length)] ?? "Mochi";
 }
 
-export const randomCat = (): number => Math.floor(Math.random() * 8);
+/** The House Cat's own look: never suggested to a person, who would sit down across from their twin. */
+const HOUSE_CAT = 3;
+
+/** A cat to suggest: any but the House Cat's (which a person may still pick). */
+export const randomCat = (): number => {
+  const cat = Math.floor(Math.random() * 7);
+  return cat < HOUSE_CAT ? cat : cat + 1;
+};
 
 /** The band for a year of birth, as iOS's age check decides it. */
 export function bandFor(year: number, now = new Date()): AgeBand {

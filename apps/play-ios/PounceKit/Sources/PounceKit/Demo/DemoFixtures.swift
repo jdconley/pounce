@@ -157,6 +157,21 @@ public enum DemoFixtures {
         return RoomView(code: code, name: demoName, status: .lobby, youAreHost: true, seats: seats)
     }
 
+    /// `-demo-short` (any Cat Tower demo, on the phone or the TV): the table plays 3 levels, every
+    /// cat on one of them.
+    public static func short(_ room: RoomView, arguments: [String] = CommandLine.arguments) -> RoomView {
+        guard arguments.contains("-demo-short"), room.isCatTower else { return room }
+        var room = room
+        room.options = RoomOptions(levels: Rules.shortLevels)
+        room.game?.levels = Rules.shortLevels
+        if let game = room.game {
+            room.game?.phase = game.phase.enumerated().map { seat, phase in
+                game.winners.contains(seat) ? Rules.shortLevels : phase % Rules.shortLevels
+            }
+        }
+        return room
+    }
+
     /// A full lobby: me (host), four more people on their own phones and a bot (the DEBUG
     /// `-demo lobbyFamily` screen, for the App Store captures).
     public static func familyLobby() -> RoomView {

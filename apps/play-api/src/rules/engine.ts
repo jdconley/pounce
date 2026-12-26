@@ -1,6 +1,6 @@
 import { ALL_CARD_IDS, card, cardPoints, type CardId } from "./cards";
 import { canHit, type Group, type HitSide } from "./groups";
-import { matchPhase } from "./phases";
+import { FULL_LEVELS, levelsOf, matchPhase, type CatTowerOptions } from "./phases";
 import { createRng, shuffle, type Seed } from "./rng";
 
 /** A 0-based seat index. */
@@ -8,9 +8,11 @@ export type Seat = number;
 
 export type CatTowerState = {
   seats: number;
-  /** Phase being played per seat, 0..10 (10 = finished all). */
+  /** Phase being played per seat, 0..10 (`levelsOf` = finished all). */
   phase: number[];
   scores: number[];
+  /** How many phases the game is played to, when it isn't all 10 (a short game). Absent: 10. */
+  levels?: number;
   round: number;
   dealer: Seat;
   /** Draw pile; the last element is the top. */
@@ -116,7 +118,6 @@ export type ApplyResult =
 const HAND_SIZE = 10;
 const MIN_SEATS = 2;
 const MAX_SEATS = 6;
-const FINAL_PHASE = 10;
 /** The most a single card in hand can score (Yarn). */
 const MAX_CARD_POINTS = 25;
 
@@ -158,7 +159,7 @@ function shuffleSeeded(state: CatTowerState, items: readonly CardId[]): CardId[]
 }
 
 /** Create a game: dealer is seat 0 and round 1 is dealt. */
-export function newGame(seats: number, seed: Readonly<Seed>): CatTowerState {
+export function newGame(seats: number, seed: Readonly<Seed>, options?: CatTowerOptions): CatTowerState {
   if (!Number.isInteger(seats) || seats < MIN_SEATS || seats > MAX_SEATS) {
     throw new RangeError(`seats must be ${MIN_SEATS}-${MAX_SEATS}: ${seats}`);
   }
@@ -166,6 +167,8 @@ export function newGame(seats: number, seed: Readonly<Seed>): CatTowerState {
     seats,
     phase: new Array<number>(seats).fill(0),
     scores: new Array<number>(seats).fill(0),
+    // Only a short game says so: a full one is stored and sent as it always was.
+    ...(options === undefined || options.levels === FULL_LEVELS ? {} : { levels: options.levels }),
     round: 0,
     dealer: 0,
     deck: [],
@@ -244,7 +247,7 @@ function advanceTurn(s: CatTowerState, events: GameEvent[]): void {
 /**
  * Close the round (mutates `s`): score the remaining hands and advance every
  * seat that laid down its phase. `wentOut` is null when nobody emptied their
- * hand. If that finishes phase 10 for anyone, the game is over too.
+ * hand. If that finishes the last phase for anyone, the game is over too.
  */
 function endRound(
   s: CatTowerState,
@@ -271,11 +274,11 @@ function endRound(
     phase: [...s.phase],
   });
 
-  // The game ends as soon as any seat finishes phase 10. Only seats that
+  // The game ends as soon as any seat finishes the last phase. Only seats that
   // finished it can win; the lowest score among them takes it, ties share.
   const finished: Seat[] = [];
   for (let seat = 0; seat < s.seats; seat++) {
-    if (s.phase[seat] === FINAL_PHASE && !isOut(s, seat)) finished.push(seat);
+    if (s.phase[seat] === levelsOf(s) && !isOut(s, seat)) finished.push(seat);
   }
   if (finished.length > 0) {
     const best = Math.min(...finished.map((seat) => s.scores[seat] as number));
@@ -307,7 +310,7 @@ function surelyAhead(a: Bounds, b: Bounds): boolean {
  * change anyone's finishing place (phases completed, then lowest score; the
  * order the game-over screen shows and `winners` takes the top of).
  *
- * This hand ends the game once any seat has laid down phase 10. Each seat's
+ * This hand ends the game once any seat has laid down the last phase. Each seat's
  * outcome is then bounded independently, which over-counts what can happen
  * and so only ever errs toward playing on:
  * - phase: a seat that laid down finishes one up; one that has not may still
@@ -325,7 +328,7 @@ export function outcomeDecided(s: CatTowerState): boolean {
   // A seat that forfeited (§5.13) never advances or wins and finishes last: it
   // neither finishes the game nor leaves a place open.
   const finishing = s.laid.some(
-    (groups, seat) => groups !== null && s.phase[seat] === FINAL_PHASE - 1 && !isOut(s, seat),
+    (groups, seat) => groups !== null && s.phase[seat] === levelsOf(s) - 1 && !isOut(s, seat),
   );
   if (!finishing) return false;
   const bounds: Bounds[] = s.hands.map((hand, seat) => {

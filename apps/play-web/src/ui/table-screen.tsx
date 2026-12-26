@@ -3,6 +3,7 @@
  * game, game over and Play again. It seats this device as the way in asks (a new table, a
  * practice game, a guest's invite), and keeps the socket alive through sleep and lost networks.
  */
+import { levelShown, levelsOf } from "@pounce/play-api/rules/phases";
 import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 
 
@@ -12,7 +13,7 @@ import { navigate } from "../lib/router";
 import { play } from "../lib/sound";
 import { api } from "../net/api";
 import { noteGameFinished, reloadForUpdate, setSafeToReload } from "../pwa";
-import { addPerson, forgetTable, openPassPrompt, rememberTable, useApp } from "../store/app";
+import { addPerson, forgetTable, knownTables, openPassPrompt, rememberTable, useApp } from "../store/app";
 import { autoClaimSeat, firstTableMessages, mySeats, practiceMessages } from "../store/lobby";
 import { RoomStore, type RoomState } from "../store/room";
 import { carryView, setView, showController, showSwitch, viewAfterLayDown, viewOf, type View } from "../store/views";
@@ -106,7 +107,11 @@ export function TableScreen(props: { code: string; intent: TableIntent; say?: (w
     if (seated && !setupDone.current) {
       setupDone.current = true;
       if (props.intent === "practice") for (const m of practiceMessages(truth) ?? []) store.send(m);
-      else if (props.intent === "host") for (const m of firstTableMessages(truth) ?? []) store.send(m);
+      else if (props.intent === "host") {
+        // This device's first table ever plays the short game (docs/game-brief.md).
+        const first = !knownTables().some((t) => t.code !== props.code);
+        for (const m of firstTableMessages(truth, first) ?? []) store.send(m);
+      }
     }
   }, [state.truth, people.owner]);
 
@@ -446,7 +451,7 @@ function GameOver(props: { room: RoomView; onHome: () => void; onAgain: () => vo
               <Cat cat={seatCat(room.seats[s])} pose={winners.includes(s) ? "celebrate" : "idle"} size={40} />
               <span class="who">{seatName(room.seats[s])}</span>
               <span class="detail">
-                {tt ? winsWords(tt.wins[s] ?? 0) : forfeited[s] ? "Left" : p ? `${p.scores[s] ?? 0}` : g ? `Level ${Math.min((g.phase[s] ?? 0) + 1, 10)} · ${g.scores[s] ?? 0}` : `${(t?.scores[s] ?? 0) > 0 ? "+" : ""}${t?.scores[s] ?? 0}`}
+                {tt ? winsWords(tt.wins[s] ?? 0) : forfeited[s] ? "Left" : p ? `${p.scores[s] ?? 0}` : g ? `Level ${levelShown(g.phase[s], levelsOf(g))} · ${g.scores[s] ?? 0}` : `${(t?.scores[s] ?? 0) > 0 ? "+" : ""}${t?.scores[s] ?? 0}`}
               </span>
             </li>
           ))}
@@ -545,7 +550,7 @@ function ScoresSheet(props: { room: RoomView; onClose: () => void }) {
             <Cat cat={seatCat(room.seats[s])} size={40} />
             <span class="who">{seatName(room.seats[s])}</span>
             <span class="detail">
-              {room.purrtrait ? `${room.purrtrait.scores[s] ?? 0}` : tumbleOf(room) ? winsWords(tumbleOf(room)!.wins[s] ?? 0) : g ? `Level ${Math.min((g.phase[s] ?? 0) + 1, 10)} · ${g.scores[s] ?? 0}` : `${t?.rackCounts[s] ?? 0} pieces`}
+              {room.purrtrait ? `${room.purrtrait.scores[s] ?? 0}` : tumbleOf(room) ? winsWords(tumbleOf(room)!.wins[s] ?? 0) : g ? `Level ${levelShown(g.phase[s], levelsOf(g))} · ${g.scores[s] ?? 0}` : `${t?.rackCounts[s] ?? 0} pieces`}
             </span>
           </li>
         ))}

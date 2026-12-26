@@ -1,6 +1,8 @@
 /**
  * What the TV's screens say, worked out from the room: pure, so it is tested without a page.
  */
+import { levelShown, levelsOf } from "@pounce/play-api/rules/phases";
+
 import { SHELF, type GameId } from "../../lib/catalog";
 import { bwOverTitle, bwStandings } from "../../table/bw-model";
 import { purrOverTitle, purrStandings } from "../../table/purr-model";
@@ -90,7 +92,7 @@ export function standings(room: RoomView): Standing[] {
   return ranked.map((seat) => {
     const out = forfeited[seat] ?? false;
     const points = t?.scores[seat] ?? 0;
-    const detail = out ? "Left" : g ? `Level ${Math.min((g.phase[seat] ?? 0) + 1, 10)} · ${g.scores[seat] ?? 0}` : `${points > 0 ? "+" : ""}${points}`;
+    const detail = out ? "Left" : g ? `Level ${levelShown(g.phase[seat], levelsOf(g))} · ${g.scores[seat] ?? 0}` : `${points > 0 ? "+" : ""}${points}`;
     return { seat, won: winners.includes(seat), out, detail };
   });
 }
@@ -111,7 +113,7 @@ export type Moment = { seat: number; title: string; sub: string };
 export function momentFor(e: RoomEvent, room: RoomView): Moment | null {
   if (e.kind !== "game" || e.event.kind !== "laidDown") return null;
   const seat = e.event.seat;
-  const level = Math.min((room.game?.phase[seat] ?? 0) + 1, 10);
+  const level = levelShown(room.game?.phase[seat], levelsOf(room.game));
   return { seat, title: `${seatName(room.seats[seat])} laid down`, sub: `Level ${level}` };
 }
 

@@ -96,7 +96,8 @@ describe("a round through the room's sockets", { timeout: 60_000 }, () => {
     }
     await a.until((s) => s.room.seats[1]?.kind === "human");
     a.send({ t: "start" });
-    const counting = await a.until((s) => tumbleOf(s)?.status === "countdown");
+    // Among everything received, not only the latest: a slow machine can be past the countdown already.
+    const counting = await a.find<Snapshot>((m) => m.t === "snapshot" && tumbleOf(m)?.status === "countdown");
     expect(tumbleOf(counting)).toMatchObject({ r: 1, wins: [0, 0] });
     const playing = await a.until((s) => tumbleOf(s)?.status === "playing", 6000);
 

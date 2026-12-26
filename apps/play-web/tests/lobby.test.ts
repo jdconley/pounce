@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { autoClaimSeat, minPlayers, rulesMessage, swapMessage, firstTableMessages, inviteHost, inviteMessages, practiceMessages, startBlock, startClosingOpenSeats, startLit, startWords, takeableSeats } from "../src/store/lobby";
+import { randomCat } from "../src/store/identity";
+import { autoClaimSeat, minPlayers, rulesMessage, swapMessage, firstTableMessages, inviteHost, inviteMessages, lengthMessage, lengthOf, practiceMessages, startBlock, startClosingOpenSeats, startLit, startWords, takeableSeats } from "../src/store/lobby";
 
 import type { RoomView } from "@pounce/play-api/protocol";
 
@@ -34,12 +35,29 @@ describe("the lobby plan (LobbyPlan.swift)", () => {
 
   test("practice: a House Cat, the rest closed, dealt; never with someone else here", () => {
     expect(practiceMessages(room([me, open, open, closed]))).toEqual([
+      { t: "setOptions", options: { levels: 3 } },
       { t: "configure", seat: 1, kind: "bot" },
       { t: "configure", seat: 2, kind: "closed" },
       { t: "start" },
     ]);
     expect(practiceMessages(room([me, grandma, open]))).toBeNull();
     expect(practiceMessages(room([open, open]))).toBeNull();
+  });
+
+  test("Cat Tower's length: ten unless chosen; a device's first table asks for three, later ones don't", () => {
+    const lobby = room([me, open, closed]);
+    expect(lengthOf(lobby)).toBe(10);
+    expect(lengthOf({ options: { levels: 3 } })).toBe(3);
+    expect(lengthOf({ options: { rules: "tucker" } })).toBe(10);
+    expect(lengthMessage(10)).toEqual({ t: "setOptions", options: { levels: 10 } });
+    expect(firstTableMessages(lobby, true)).toEqual([{ t: "setOptions", options: { levels: 3 } }, { t: "configure", seat: 1, kind: "bot" }]);
+    expect(firstTableMessages({ ...lobby, gameId: "tiles" }, true)).toEqual([{ t: "configure", seat: 1, kind: "bot" }]);
+    expect(firstTableMessages({ ...lobby, youAreHost: false }, true)).toEqual([{ t: "configure", seat: 1, kind: "bot" }]);
+  });
+
+  test("the suggested cat is never the House Cat's", () => {
+    const cats = new Set(Array.from({ length: 500 }, randomCat));
+    expect([...cats].sort()).toEqual([0, 1, 2, 4, 5, 6, 7]);
   });
 
   test("inviting opens a seat only when none is open", () => {

@@ -3,11 +3,13 @@
  * a cushion for every seat. Each player's cat walks onto their cushion as their phone sits. Start
  * is a phone's; until anyone sits, the TV may swap the game.
  */
+import { SHORT_LEVELS } from "@pounce/play-api/rules/phases";
 import { useEffect, useRef } from "preact/hooks";
 
 import { art, RINGS } from "../../lib/art";
 import { CATALOG } from "../../lib/catalog";
 import { play } from "../../lib/sound";
+import { lengthOf } from "../../store/lobby";
 import { lobbyRibbons, RULE_COPY } from "../../table/bw-model";
 import { clock, easelLink, isPurr, nearOf, spacedCode, timerOf } from "../../table/purr-model";
 import { seatCat, seatName } from "../../table/seat";
@@ -87,6 +89,7 @@ export function TvLobby(props: { room: RoomView; live: boolean; onChangeGame: (b
           <img class="tv-lobby-art" src={art(CATALOG[game].art)} alt="" width={768} height={512} decoding="async" />
           <h1 class="tv-lobby-title outlined">{CATALOG[game].title}</h1>
           {game === "birdwatch" && room.options && "rules" in room.options ? <p class="tv-lobby-rules outlined">{RULE_COPY[room.options.rules].name}</p> : null}
+          {game === "cat-tower" && lengthOf(room) === SHORT_LEVELS ? <p class="tv-lobby-rules outlined">{SHORT_LEVELS} levels</p> : null}
           {purr ? (
             <p class="tv-lobby-rules outlined" id="tv-purr-timer">
               {clock(timerOf(room) * 1000)} a turn

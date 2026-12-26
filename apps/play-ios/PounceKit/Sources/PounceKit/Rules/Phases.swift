@@ -7,6 +7,9 @@ public enum Rules {
     private static func run(_ size: Int) -> Requirement { Requirement(kind: .run, size: size) }
     private static func coat(_ size: Int) -> Requirement { Requirement(kind: .coat, size: size) }
 
+    /// A short game's levels: the first three phases.
+    public static let shortLevels = 3
+
     /// The 10 phases; index 0 = phase 1.
     public static let phases: [[Requirement]] = [
         [set(3), set(3)],

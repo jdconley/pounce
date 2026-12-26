@@ -22,6 +22,8 @@ export type CatTowerView = {
   winners: Seat[];
   /** Seats that forfeited (§5.13): out of the game, last place. All false until someone does. */
   forfeited: boolean[];
+  /** Only on a short game: how many phases it is played to. Absent: 10. */
+  levels?: number;
   /** Only on a game that ended early; see `CatTowerState.endReason`. */
   endReason?: CatTowerState["endReason"];
 };
@@ -57,6 +59,7 @@ export function viewFor(
     pendingSkip: [...state.pendingSkip],
     winners: [...state.winners],
     forfeited: Array.from({ length: state.seats }, (_, seat) => state.forfeited?.[seat] === true),
+    ...(state.levels === undefined ? {} : { levels: state.levels }),
     ...(state.endReason === undefined ? {} : { endReason: state.endReason }),
   };
 }

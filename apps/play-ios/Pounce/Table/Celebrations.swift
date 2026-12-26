@@ -205,7 +205,7 @@ extension TableScene {
         // Shelf leaps, on the zoomed tower.
         let moves = advanced.compactMap { seat -> (Seat, Int, Int)? in
             guard let from = game.phase[safe: seat] else { return nil }
-            return (seat, min(from, TableLayout.shelfCount), min(from + 1, TableLayout.shelfCount))
+            return (seat, min(from, game.levelCount), min(from + 1, game.levelCount))
         }
         let low = moves.map(\.1).min() ?? 0
         let high = moves.map(\.2).max() ?? 0
@@ -287,7 +287,7 @@ extension TableScene {
             await pause(1.2)
             return announceGameOver(winners)
         }
-        let top = TableLayout.shelfCount
+        let top = tower.levels
         await focusTower(on: tower.focusRect(low: top - 2, high: top))
         Sound.shared.play(ArtName.Sound.sfxFanfare, kind: .game)
         Haptics.shared.celebrate()

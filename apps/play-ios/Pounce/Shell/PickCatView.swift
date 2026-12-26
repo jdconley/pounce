@@ -9,8 +9,10 @@ struct PickCatView: View {
     @Environment(AppModel.self) private var model
     /// Who saved this guest a seat; nil until the peek answers, or with no table link.
     @State private var host: InviteHost?
-    /// A cat to start with. Staged runs (UI tests, screenshots) always start on the first one.
-    @State private var startCat = AppModel.stagedRun ? 0 : Int.random(in: 0..<ArtName.catCount)
+    /// A cat to start with, never the House Cat's own: a first game would seat two alike. Staged
+    /// runs (UI tests, screenshots) always start on the first one.
+    @State private var startCat = AppModel.stagedRun
+        ? 0 : (0..<ArtName.catCount).filter { $0 != SeatInfo.botCat }.randomElement() ?? 0
 
     var body: some View {
         CatEditorView(

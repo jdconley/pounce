@@ -63,6 +63,15 @@ enum Fixtures {
         try messages(in: "protocol/tumble-client-messages.json")
     }
 
+    /// Cat Tower's short game (3 levels): `apps/play-api/fixtures/protocol/short-*.json`.
+    static func shortServerMessages() throws -> [(name: String, json: String)] {
+        try messages(in: "protocol/short-server-messages.json")
+    }
+
+    static func shortClientMessages() throws -> [(name: String, json: String)] {
+        try messages(in: "protocol/short-client-messages.json")
+    }
+
     static func serverMessages() throws -> [(name: String, json: String)] {
         try messages(in: "protocol/server-messages.json")
     }

@@ -34,6 +34,8 @@ struct GameOverView: View {
         let name: String
         let cat: Int
         let phase: Int
+        /// The level to show, never past the game's last.
+        let level: Int
         let score: Int
         /// Left the game (§5.13): last, whatever the phase.
         var forfeited = false
@@ -64,7 +66,7 @@ struct GameOverView: View {
         return game.phase.indices.map { seat in
             Standing(
                 seat: seat, name: names[safe: seat] ?? "", cat: SeatInfo.catIndex(model.room.seats[safe: seat]),
-                phase: game.phase[seat], score: game.scores[safe: seat] ?? 0, forfeited: game.isOut(seat))
+                phase: game.phase[seat], level: game.level(of: seat), score: game.scores[safe: seat] ?? 0, forfeited: game.isOut(seat))
         }
         .sorted { rank($0) > rank($1) }
     }
@@ -348,7 +350,7 @@ struct GameOverView: View {
         .accessibilityLabel(s.forfeited
             ? Text("\(s.name), forfeited", comment: "VoiceOver: a player who forfeited, on the game over screen")
             : Text(
-                "\(s.name), level \(min(s.phase + 1, 10)), \(s.score) points",
+                "\(s.name), level \(s.level), \(s.score) points",
                 comment: "VoiceOver: a player's final standing on the game over screen"))
         .accessibilityIdentifier("gameover.standing.\(s.seat)")
     }
@@ -448,7 +450,7 @@ private struct ConfettiFall: View {
 }
 
 /// The scoreboard (spec §5.7): opened by tapping the tower. Every seat's cat in its ring,
-/// its phase on a gold shelf badge and its score, numbers only; under them all ten phases
+/// its phase on a gold shelf badge and its score, numbers only; under them every phase
 /// with everyone's cat on theirs (`PhaseLadderView`), lit for `focus`. It scrolls when it
 /// doesn't fit. Tap anywhere to close.
 struct ScoreboardOverlay: View {
@@ -468,7 +470,7 @@ struct ScoreboardOverlay: View {
             GeometryReader { geo in
                 ScrollView {
                     if sizeClass == .regular && Roomy.sideBySide(geo.size) {
-                        // Wide: the scores on the left, the ten phases beside them.
+                        // Wide: the scores on the left, the phases beside them.
                         HStack(alignment: .top, spacing: 28) {
                             VStack(spacing: 12) { seatRows }
                                 .frame(maxWidth: 460)
@@ -540,6 +542,7 @@ struct ScoreboardOverlay: View {
     private func row(_ seat: Seat, spacing: CGFloat, cat: CGFloat, badge: CGFloat, name: CGFloat) -> some View {
         let view = model.room.seats[safe: seat]
         let phase = model.game?.phase[safe: seat] ?? 0
+        let level = model.game?.level(of: seat) ?? 1
         let score = model.game?.scores[safe: seat] ?? 0
         let ring = SeatInfo.ringColor(seat)
         return HStack(spacing: spacing) {
@@ -561,7 +564,7 @@ struct ScoreboardOverlay: View {
                 Image(ArtName.shelfBadge)
                     .resizable()
                     .frame(width: badge, height: badge)
-                if phase >= TableLayout.shelfCount {
+                if phase >= model.room.towerLevels {
                     Image(ArtName.iconTrophy).resizable().scaledToFit().frame(width: 24, height: 24).offset(y: 3)
                 } else {
                     OutlinedText(String(phase + 1), size: 20, fill: Palette.orange, width: 3)
@@ -584,7 +587,7 @@ struct ScoreboardOverlay: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(
-            "\(SeatInfo.name(model.room, seat)), level \(min(phase + 1, 10)), \(score) points",
+            "\(SeatInfo.name(model.room, seat)), level \(level), \(score) points",
             comment: "VoiceOver: a scoreboard row"))
         .accessibilityIdentifier("scoreboard.\(seat)")
     }

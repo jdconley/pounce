@@ -9,6 +9,7 @@ import {
   type GameEvent,
   type Seat,
 } from "../rules/engine";
+import { FULL_LEVELS, SHORT_LEVELS, type CatTowerOptions } from "../rules/phases";
 import { eventFor, viewFor, type CatTowerView } from "../rules/view";
 import { hasKeys, isInt, isObj } from "../shape";
 
@@ -71,6 +72,13 @@ export function parseAction(a: unknown): Action | null {
   }
 }
 
+/** A lobby's choice of length off the wire, or null: the short game or the full one. */
+export function parseOptions(raw: unknown): CatTowerOptions | null {
+  if (!isObj(raw) || !hasKeys(raw, ["levels"])) return null;
+  const { levels } = raw;
+  return levels === SHORT_LEVELS || levels === FULL_LEVELS ? { levels } : null;
+}
+
 /** A Cat Tower aim off the wire, or null: a group laid on the table, and nothing else. */
 export function parseAim(raw: unknown): CatTowerAim | null {
   if (!isObj(raw) || !hasKeys(raw, ["target"])) return null;
@@ -114,11 +122,13 @@ function apply(s: CatTowerState, seat: Seat, a: Action): ReturnType<typeof apply
   return result;
 }
 
-export const catTower: GameModule<CatTowerState, Action, CatTowerView, GameEvent, ApplyError> = {
+export const catTower: GameModule<CatTowerState, Action, CatTowerView, GameEvent, ApplyError, CatTowerOptions> = {
   id: "cat-tower",
   minSeats: 2,
   maxSeats: 6,
+  // No `defaultOptions`: a table that never chose is a full game, and its room says nothing about it.
   create: newGame,
+  parseOptions,
   apply,
   view: viewFor,
   filterEvent: eventFor,

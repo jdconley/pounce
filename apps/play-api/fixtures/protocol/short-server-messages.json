@@ -1,0 +1,141 @@
+[
+  {
+    "name": "short-lobby",
+    "message": {
+      "t": "snapshot",
+      "protocol": 1,
+      "seq": 3,
+      "room": {
+        "code": "BCDFG",
+        "name": "The Fancy Sunbeams",
+        "status": "lobby",
+        "youAreHost": true,
+        "seats": [
+          {
+            "kind": "human",
+            "person": {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "Alice",
+              "cat": 0
+            },
+            "yours": true,
+            "presence": "awake"
+          },
+          {
+            "kind": "bot",
+            "yours": false,
+            "presence": null
+          },
+          {
+            "kind": "closed",
+            "yours": false,
+            "presence": null
+          },
+          {
+            "kind": "closed",
+            "yours": false,
+            "presence": null
+          },
+          {
+            "kind": "closed",
+            "yours": false,
+            "presence": null
+          },
+          {
+            "kind": "closed",
+            "yours": false,
+            "presence": null
+          }
+        ],
+        "game": null,
+        "options": {
+          "levels": 3
+        }
+      }
+    }
+  },
+  {
+    "name": "short-playing",
+    "message": {
+      "t": "snapshot",
+      "protocol": 1,
+      "seq": 4,
+      "room": {
+        "code": "BCDFG",
+        "name": "The Fancy Sunbeams",
+        "status": "playing",
+        "youAreHost": true,
+        "seats": [
+          {
+            "kind": "human",
+            "person": {
+              "id": "11111111-1111-4111-8111-111111111111",
+              "name": "Alice",
+              "cat": 0
+            },
+            "yours": true,
+            "presence": "awake"
+          },
+          {
+            "kind": "bot",
+            "yours": false,
+            "presence": null
+          }
+        ],
+        "game": {
+          "round": 1,
+          "dealer": 0,
+          "turn": 1,
+          "step": "draw",
+          "status": "playing",
+          "deckCount": 87,
+          "discardTop": 88,
+          "discardCount": 1,
+          "phase": [
+            0,
+            0
+          ],
+          "scores": [
+            0,
+            0
+          ],
+          "laid": [
+            null,
+            null
+          ],
+          "handCounts": [
+            10,
+            10
+          ],
+          "hands": {
+            "0": [
+              47,
+              101,
+              74,
+              29,
+              71,
+              63,
+              18,
+              20,
+              92,
+              89
+            ]
+          },
+          "pendingSkip": [
+            false,
+            false
+          ],
+          "winners": [],
+          "forfeited": [
+            false,
+            false
+          ],
+          "levels": 3
+        },
+        "options": {
+          "levels": 3
+        }
+      }
+    }
+  }
+]

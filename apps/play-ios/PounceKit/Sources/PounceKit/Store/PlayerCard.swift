@@ -23,8 +23,10 @@ public struct PlayerCard: Equatable, Sendable {
     public let seat: Seat
     public let person: Person?
     public let kind: Kind
-    /// 0 = phase 1; `Rules.phases.count` once every phase is done.
+    /// 0 = phase 1; `levels` once every phase is done.
     public let phase: Int
+    /// How many levels this game has.
+    public let levels: Int
     public let cards: Int?
     public let score: Int
     /// Laid this round's phase down.
@@ -36,7 +38,7 @@ public struct PlayerCard: Equatable, Sendable {
 
     /// The phase in plain words, nil once every phase is done.
     public var phaseText: String? {
-        Rules.phases.indices.contains(phase) ? Rules.describe(phase: phase) : nil
+        phase < levels ? Rules.describe(phase: phase) : nil
     }
 
     /// The card for `seat` of `model`, or nil for a seat the game doesn't have.
@@ -54,7 +56,7 @@ public struct PlayerCard: Equatable, Sendable {
         let kind: Kind = view.kind == .bot ? .bot : (view.yours ? .here : .away(view.presence))
         return PlayerCard(
             seat: seat, person: view.kind == .bot ? nil : view.person, kind: kind,
-            phase: min(max(game.phase[seat], 0), Rules.phases.count),
+            phase: min(max(game.phase[seat], 0), game.levelCount), levels: game.levelCount,
             cards: game.handCounts[safe: seat],
             score: game.scores[safe: seat] ?? 0,
             laid: (game.laid[safe: seat] ?? nil) != nil,

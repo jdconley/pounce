@@ -72,6 +72,14 @@ struct LobbyView: View {
                         .fixedSize()
                         .accessibilityIdentifier("tv.lobby.rules")
                 }
+                // Cat Tower: a short game says so.
+                if room.isCatTower, room.towerLevels == Rules.shortLevels {
+                    OutlinedText(
+                        String(localized: "\(room.towerLevels) levels", comment: "TV lobby: a short Cat Tower game"),
+                        size: 36, fill: Palette.lime, width: 3)
+                        .fixedSize()
+                        .accessibilityIdentifier("tv.lobby.length")
+                }
                 // Toy Tumble: the House Cats' level the host picked.
                 if room.isTumble {
                     OutlinedText(TumbleWords.catsLevel(room.tumbleCats), size: 36, fill: Palette.lime, width: 3)

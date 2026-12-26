@@ -116,7 +116,7 @@ enum DemoMode: String {
     var room: RoomView {
         var room = baseRoom
         if room.look == nil, ![.replay, .celebrate, .handoff].contains(self) { room.look = .standard }
-        return Self.longNames(room)
+        return Self.longNames(DemoFixtures.short(room))
     }
 
     /// `-demo-long-names` (any demo, for the fit screenshots): every seat a person with a
@@ -501,6 +501,13 @@ actor DemoSocket: RoomSocketing {
         if case .swapSeats(let a, let b) = m, room.status == .lobby, room.seats.indices.contains(a), room.seats.indices.contains(b) {
             // As the server: the host's two seats trade places.
             room.seats.swapAt(a, b)
+            seq += 1
+            continuation.yield(.message(.snapshot(protocol: PounceKit.protocolVersion, seq: seq, room: room)))
+            return
+        }
+        if case .setOptions(let options) = m, room.status == .lobby {
+            // As the server: the host's choice, for everyone.
+            room.options = options
             seq += 1
             continuation.yield(.message(.snapshot(protocol: PounceKit.protocolVersion, seq: seq, room: room)))
             return

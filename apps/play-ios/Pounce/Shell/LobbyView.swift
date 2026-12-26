@@ -63,6 +63,8 @@ struct LobbyView: View {
     private var isBird: Bool { room?.isBirdwatch == true }
     private var isTumble: Bool { room?.isTumble == true }
     @State private var cats: TumbleCats = .easy
+    /// Cat Tower's length as shown (3 or 10), ahead of the server's answer.
+    @State private var levels = Rules.phases.count
 
     private var room: RoomView? { session.store.room }
     private var table: TableModel? { session.model }
@@ -137,6 +139,7 @@ struct LobbyView: View {
         .animation(.easeOut(duration: 0.15).paced, value: swapFrom)
         .onChange(of: room?.options?.rules, initial: true) { _, next in if let next, next != rules { rules = next } }
         .onChange(of: room?.options?.cats, initial: true) { _, next in if let next, next != cats { cats = next } }
+        .onChange(of: room?.towerLevels, initial: true) { _, next in if let next, next != levels { levels = next } }
         .coordinateSpace(.named("lobby"))
         // Tips wait while a seat menu, a sheet or the start question is up.
         .tipHost(.lobby, paused: menuSeat != nil || picker != nil || sharing || renaming || confirmingStart || !interactive)
@@ -201,7 +204,8 @@ struct LobbyView: View {
                 if side {
                     HStack(spacing: 24) {
                         infoPanel(height: geo.size.height)
-                            .frame(width: min(geo.size.width * 0.34, 420))
+                            // Wide enough for the host's tray with all its ways, so it never runs off the edge.
+                            .frame(width: min(geo.size.width * 0.4, 470))
                         rug
                             .frame(maxWidth: min(geo.size.height * 1.15, 900))
                             .allowsHitTesting(interactive)
@@ -335,7 +339,7 @@ struct LobbyView: View {
     private var rug: some View {
         GeometryReader { geo in
             let side = min(geo.size.width, geo.size.height / 0.86)
-            let cushion = side * 0.25
+            let cushion = Self.cushionWidth(side: side, height: geo.size.height, seats: room.map { TableRing.lobby($0.seats).ring.count } ?? 0)
             ZStack {
                 Image(ArtName.rug)
                     .resizable()
@@ -415,7 +419,7 @@ struct LobbyView: View {
         // so the bottom seat needs more room under it than the top one over it.
         let center = CGPoint(x: size.width / 2, y: size.height * 0.47)
         let rx = side * 0.33
-        let ry = min(side * 0.3, size.height * 0.28)
+        let ry = Self.ringHeight(side: side, height: size.height)
         var out: [Int: CGPoint] = [:]
         for (k, i) in ring.enumerated() {
             out[i] = TableRing.point(TableRing.angle(k, of: ring.count, bottom: bottom), center: center, rx: rx, ry: ry)
@@ -424,6 +428,18 @@ struct LobbyView: View {
             out[add] = TableRing.point(TableRing.addAngle(of: ring.count, bottom: bottom), center: center, rx: rx * 0.6, ry: ry * 0.6)
         }
         return out
+    }
+
+    /// The ring's radius up and down the rug.
+    private static func ringHeight(side: CGFloat, height: CGFloat) -> CGFloat { min(side * 0.3, height * 0.28) }
+
+    /// A quarter of the rug. With six seats two sit one above the other, a ring's radius apart,
+    /// and the lower cat's ears stay clear of the name (`nameRoom`) over them: a name doesn't
+    /// shrink with the rug, so on a small phone the cats do.
+    private static func cushionWidth(side: CGFloat, height: CGFloat, seats: Int) -> CGFloat {
+        let nameRoom: CGFloat = 22
+        let full = side * 0.25
+        return seats < 6 ? full : min(full, ringHeight(side: side, height: height) - nameRoom)
     }
 
     private var rugCenter: CGPoint { CGPoint(x: rugFrame.midX, y: rugFrame.midY) }
@@ -577,6 +593,22 @@ struct LobbyView: View {
         .wiggle(trigger: wiggles[.rules, default: 0])
     }
 
+    // MARK: Cat Tower's length
+
+    /// 3 levels or all 10: the host taps one, everyone else sees which. Over Start, as it is what
+    /// Start deals.
+    private var lengthPills: some View {
+        ChoicePills(
+            options: [Rules.shortLevels, Rules.phases.count], picked: $levels,
+            enabled: room?.youAreHost == true && interactive, words: TowerWords.length,
+            id: "lobby.length", optionID: { String($0) }
+        ) { next in
+            session.send(.setOptions(RoomOptions(levels: next)))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: 300)
+    }
+
     // MARK: start
 
     /// Under the rug: what the table is waiting for in words (nothing when it's ready), the ways
@@ -606,6 +638,7 @@ struct LobbyView: View {
                 }
                 if seated {
                     seatControls(table)
+                    if table.room.isCatTower { lengthPills }
                     let ready = table.startLit
                     // Waiting: a muted violet pill, never a desaturated orange (that reads beige).
                     // Ready: hot orange with a white rim around the gold play icon so it reads.

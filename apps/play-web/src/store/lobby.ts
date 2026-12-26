@@ -3,6 +3,8 @@
  * Start, the seat "Add a player" fills, the first table's House Cat, a practice game, and the
  * seat a guest arriving takes.
  */
+import { levelsOf, SHORT_LEVELS, type CatTowerOptions } from "@pounce/play-api/rules/phases";
+
 import { seatName } from "../table/seat-names";
 
 import type { GameOptions } from "@pounce/play-api/games/index";
@@ -78,24 +80,38 @@ function houseCatSeats(room: RoomView): number[] {
   return need > 0 && free.length >= need ? free.slice(0, need) : [];
 }
 
-/** A practice game: House Cats in the first free seats (one, or three for Birdwatch), the other open seats closed, then start. */
+/** Cat Tower's length, as the lobby shows it: 3 levels or all 10. */
+export const lengthOf = (room: Pick<RoomView, "options">): CatTowerOptions["levels"] =>
+  levelsOf(room.options && "levels" in room.options ? room.options : null) === SHORT_LEVELS ? SHORT_LEVELS : 10;
+
+/** The host's choice of length at a Cat Tower table. */
+export const lengthMessage = (levels: CatTowerOptions["levels"]): ClientMessage => ({ t: "setOptions", options: { levels } });
+
+/** Asks for the short game, where there is one: a first game someone gets to the end of (docs/game-brief.md). */
+const shortGame = (room: RoomView): ClientMessage[] => ((room.gameId ?? "cat-tower") === "cat-tower" && room.youAreHost ? [lengthMessage(SHORT_LEVELS)] : []);
+
+/** A practice game: a short one, House Cats in the first free seats (one, or three for Birdwatch), the other open seats closed, then start. */
 export function practiceMessages(room: RoomView): ClientMessage[] | null {
   if (room.status !== "lobby" || mySeats(room).length === 0 || othersHere(room)) return null;
   const cats = houseCatSeats(room);
   if (cats.length === 0) return null;
   const others = openSeats(room).filter((s) => !cats.includes(s));
   return [
+    ...shortGame(room),
     ...cats.map((seat): ClientMessage => ({ t: "configure", seat, kind: "bot" })),
     ...others.map((s): ClientMessage => ({ t: "configure", seat: s, kind: "closed" })),
     { t: "start" },
   ];
 }
 
-/** A host's first table: House Cats in the first open seats (one, or three for Birdwatch), so Start is lit at once. */
-export function firstTableMessages(room: RoomView): ClientMessage[] | null {
+/**
+ * A host's new table: House Cats in the first open seats (one, or three for Birdwatch), so Start is
+ * lit at once. `first`: the first table this device ever made, which starts on the short game.
+ */
+export function firstTableMessages(room: RoomView, first = false): ClientMessage[] | null {
   if (room.status !== "lobby" || mySeats(room).length === 0 || othersHere(room)) return null;
   const cats = houseCatSeats(room).filter((s) => room.seats[s]?.kind === "open");
-  return cats.length > 0 ? cats.map((seat): ClientMessage => ({ t: "configure", seat, kind: "bot" })) : null;
+  return cats.length > 0 ? [...(first ? shortGame(room) : []), ...cats.map((seat): ClientMessage => ({ t: "configure", seat, kind: "bot" }))] : null;
 }
 
 /** Birdwatch's rule set, the host's choice in the lobby. */

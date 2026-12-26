@@ -47,7 +47,7 @@ enum SeatInfo {
                 parts.append(String(localized: "level \(number)", comment: "VoiceOver: a player's level, 1 to 10"))
             } else {
                 parts.append(String(
-                    localized: "all \(Rules.phases.count) levels done",
+                    localized: "all levels done",
                     comment: "VoiceOver: a player who finished every level"))
             }
             if phase.laid {

@@ -5,12 +5,14 @@
  * this alone. It is drawn into the caller's `.ct-table`, which sizes it (`ctStyle`).
  */
 import { card, type CardId } from "@pounce/play-api/rules/cards";
+import { levelShown, levelsOf } from "@pounce/play-api/rules/phases";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { art, catArt, RINGS } from "../lib/art";
 import { buzz } from "../lib/haptics";
 import { play } from "../lib/sound";
 
+import { towerLevels } from "./ct-layout";
 import { aimedGroup } from "./ct-moves";
 import { CardFace, cardLabel } from "./faces";
 import { transformOf, type Motion, type MoveStyle, type Pose } from "./motion";
@@ -228,7 +230,7 @@ export function CtTable(props: CtPublicProps & Partial<CtHandProps>) {
     <>
       <img class="rug-art" src={art("rug")} alt="" style={{ transform: `translate3d(${L.rug.x}px, ${L.rug.y}px, 0)`, width: `${L.rug.w}px`, height: `${L.rug.h}px` }} />
 
-      <Tower seats={room.seats} phase={g.phase} rect={L.tower} turn={g.turn} pickled={pickled} />
+      <Tower seats={room.seats} phase={g.phase} levels={levelsOf(g)} rect={L.tower} turn={g.turn} pickled={pickled} />
 
       {[...L.opponents].map(([s, at]) => (
         <div class="avatar-at" style={{ transform: `translate3d(${at.x - L.avatar / 2}px, ${at.y - L.avatar / 2}px, 0)`, ...seatStyle(L.seats.get(s)?.w ?? L.avatar, L.seatTag) }}>
@@ -329,7 +331,7 @@ export function CtTable(props: CtPublicProps & Partial<CtHandProps>) {
 
       {props.children}
 
-      {round ? <RoundOver seats={room.seats} ev={round} mine={mine ?? []} /> : null}
+      {round ? <RoundOver seats={room.seats} ev={round} mine={mine ?? []} levels={levelsOf(g)} /> : null}
     </>
   );
 }
@@ -374,21 +376,24 @@ export function DeckCards(props: { count: number }) {
   );
 }
 
-/** The ten-shelf tower with each cat on the shelf they reached (TowerNode.swift); a pickled cat is terrified, with a cucumber. */
-function Tower(props: { seats: RoomView["seats"]; phase: number[]; rect: { x: number; y: number; w: number; h: number }; turn: number; pickled: boolean[] }) {
+/**
+ * The tower, a shelf for each level of this game, with each cat on the shelf they reached
+ * (TowerNode.swift); a pickled cat is terrified, with a cucumber. A short game's tower stands on
+ * the floor, its shelves far enough apart for a cat to sit between them.
+ */
+function Tower(props: { seats: RoomView["seats"]; phase: number[]; levels: number; rect: { x: number; y: number; w: number; h: number }; turn: number; pickled: boolean[] }) {
   const { rect } = props;
-  const shelf = rect.h / 11;
+  const { shelfTop, catTop, thick } = towerLevels(rect, props.levels);
   const cats = props.phase.map((ph, s) => ({ s, ph })).filter(({ s }) => props.seats[s]?.kind === "human" || props.seats[s]?.kind === "bot");
   return (
-    <div class="tower" style={{ transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`, width: `${rect.w}px`, height: `${rect.h}px` }} role="img" aria-label={cats.map(({ s, ph }) => `${seatName(props.seats[s])}: level ${Math.min(ph + 1, 10)}${props.pickled[s] ? ", pickled" : ""}`).join(". ")}>
-      {Array.from({ length: 10 }, (_, i) => (
-        <span class="shelf" style={{ transform: `translate3d(0, ${rect.h - (i + 1) * shelf - shelf * 0.2}px, 0)`, height: `${shelf * 0.7}px` }}>
+    <div class="tower" style={{ transform: `translate3d(${rect.x}px, ${rect.y}px, 0)`, width: `${rect.w}px`, height: `${rect.h}px` }} role="img" aria-label={cats.map(({ s, ph }) => `${seatName(props.seats[s])}: level ${levelShown(ph, props.levels)}${props.pickled[s] ? ", pickled" : ""}`).join(". ")}>
+      {Array.from({ length: props.levels }, (_, i) => (
+        <span class="shelf" style={{ transform: `translate3d(0, ${shelfTop(i)}px, 0)`, height: `${thick}px` }}>
           <i>{i + 1}</i>
         </span>
       ))}
       {cats.map(({ s, ph }, k) => {
-        const level = Math.min(ph, 10);
-        const y = rect.h - (level + 0.9) * shelf - shelf * 0.25;
+        const y = catTop(Math.min(ph, props.levels));
         // Up to three cats side by side on a shelf, every one inside the tower's width.
         const offset = (k % 3) * rect.w * 0.11;
         return (

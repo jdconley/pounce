@@ -426,7 +426,7 @@ ${art(MEDIA.art.leap, "pal").replace(' loading="lazy"', "")}
 <h2 id="games">${games} games</h2>
 <p class="sub">${count > 2 ? "Each one teaches itself with How to play." : "Each one has a How to play video in the app."}</p>
 <div class="games">
-<article class="panel game"><div class="art pink">${screen(s.catTower, "160px", ALT.catTower)}</div><div class="txt"><h3>Cat Tower</h3><p class="meta">Cards. 2 to 6 players.</p><p>Rummy up a ten-shelf tower. Collect sets and runs to clear each level, and your cat climbs a shelf. Yarn is wild. A Cucumber makes the next cat skip a turn.</p></div></article>
+<article class="panel game"><div class="art pink">${screen(s.catTower, "160px", ALT.catTower)}</div><div class="txt"><h3>Cat Tower</h3><p class="meta">Cards. 2 to 6 players.</p><p>Rummy up a ten-shelf tower. Collect sets and runs to clear each level, and your cat climbs a shelf. In a browser, the host can pick a quick 3-level game. Yarn is wild. A Cucumber makes the next cat skip a turn.</p></div></article>
 <article class="panel game"><div class="art sky">${screen(s.tiles, "160px", ALT.tiles)}</div><div class="txt"><h3>Tuna Tiles</h3><p class="meta">Tiles. 2 to 4 players.</p><p>Tile rummy. Lay matches and rows on the rug, and move any tile already there. Yarn is wild. Empty your stash first to win.</p></div></article>${newer.map((card) => `\n${card}`).join("")}
 </div>
 </div>

@@ -12,7 +12,8 @@ With Pounce Pass, new players get 14 days to host games and play the full Daily 
 The games:
 
 - **Cat Tower**: a set-collecting rummy game where cats climb a ten-shelf cat tower, one phase per
-  shelf. Yarn is wild, and a Cucumber makes the next cat skip a turn.
+  shelf. Yarn is wild, and a Cucumber makes the next cat skip a turn. The host picks 3 levels (a
+  first game and Practice start there) or all 10: in the browser now, and in the app from 1.5.1.
 - **Tuna Tiles**: tile rummy for two to four. Yarn is wild here too.
 - **Birdwatch**: a trick-taking card game in teams for four to six. Bid for the hand, take the
   feeder's extra cards, name trump and win tricks; the Bird is the top trump. With five, the bid
