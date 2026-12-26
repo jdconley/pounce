@@ -23,7 +23,7 @@ import { useInsets } from "./cattower";
 import { inside, press, useLatest, type Point } from "./drag";
 import { Motion, transformOf, wiggle, type Pose } from "./motion";
 import { seatName } from "./seat";
-import { Curtain } from "./shared";
+import { Curtain, useTextScale } from "./shared";
 
 import type { RoomState, RoomStore } from "../store/room";
 import type { BirdView } from "@pounce/play-api/birdwatch/view";
@@ -46,6 +46,7 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
   const room = state.room!;
   const v = room.birdwatch as BirdView;
   const [rootRef, size] = useSize<HTMLDivElement>();
+  const text = useTextScale();
   const safe = useInsets();
   const insets = useMemo(() => ({ ...safe, top: safe.top + (props.topInset ?? 0) }), [safe, props.topInset]);
   const motion = useMemo(() => new Motion(reducedMotion), []);
@@ -92,8 +93,9 @@ export function BirdwatchTable(props: { store: RoomStore; state: RoomState; soun
         others: othersInOrder(v, perspective),
         hand: hand.length,
         cards: props.cards,
+        text,
       }),
-    [size.width, size.height, insets, perspective, v.seats, hand.length, props.cards],
+    [size.width, size.height, insets, perspective, v.seats, hand.length, props.cards, text],
   );
 
   // The last trick stays in the sky over the sill until this device plays (a phone's or a laptop's

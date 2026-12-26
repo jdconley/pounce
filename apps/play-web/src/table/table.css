@@ -366,7 +366,8 @@
 .seat-avatar .count {
   position: absolute;
   right: -12%;
-  bottom: -6%;
+  /* Clear of the name, which sits over the cat's foot. */
+  bottom: 5px;
   min-width: 42%;
   padding: 0 5px;
   border: 2.5px solid var(--ink);
@@ -414,6 +415,10 @@
   animation: pickled-in 420ms var(--ease-spring) both;
 }
 
+.seat-avatar .pickled-tag.tight {
+  padding: 0.05em 0.1em;
+}
+
 .seat-avatar .pickled-tag img {
   width: 1.45em;
   height: 1.45em;
@@ -430,12 +435,21 @@
   }
 }
 
+/* What a seat says stays over its turn glow. */
+.seat-avatar .count,
+.seat-avatar .badge,
+.seat-avatar .laid,
+.seat-avatar .link {
+  z-index: 1;
+}
+
+/* Where the "on another phone" badge sits, in its place. */
 .seat-avatar .link {
   position: absolute;
-  top: 2%;
-  left: 2%;
-  width: 22%;
-  height: 22%;
+  top: -2%;
+  right: -8%;
+  width: 30%;
+  height: 30%;
   border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--yellow);
@@ -449,8 +463,11 @@
 .seat-avatar .name-tag {
   order: 1;
   z-index: 1;
-  max-width: calc(var(--avatar, 64px) * 2.2);
+  flex: none;
+  max-width: var(--seat-w, calc(var(--avatar, 64px) * 2.2));
   margin-top: -8px;
+  padding-inline: var(--tag-pad, 12px);
+  font-size: var(--tag-font, clamp(0.8rem, 3.2vw, 0.95rem));
   position: relative;
 }
 
@@ -691,6 +708,7 @@
 
 .skip-pick p {
   margin: 0;
+  text-align: center;
   font-size: 1.6rem;
 }
 
@@ -698,7 +716,18 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
-  gap: 18px;
+  /* Three to a row on a small phone, each name short of the next. */
+  gap: 18px 34px;
+  --seat-w: 102px;
+  --tag-pad: 8px;
+}
+
+@media (min-width: 800px) {
+  .skip-seats {
+    column-gap: 84px;
+    --seat-w: 150px;
+    --tag-pad: 12px;
+  }
 }
 
 .curtain {

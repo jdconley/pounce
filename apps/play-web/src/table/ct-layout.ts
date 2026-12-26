@@ -26,6 +26,16 @@ export type CtInput = {
   tv?: boolean;
   /** The reader's text size against the default (the root font over 16 px): 1.625 at the largest. */
   text?: number;
+  /** The Cards | Table switch has a strip of its own over the table, with the paw in it: the seats needn't keep clear of the paw. */
+  strip?: boolean;
+};
+
+/** Every seat's name tag at a phone's table: its font and side padding, in px, for the width a seat has. */
+export type SeatTag = {
+  font: number;
+  pad: number;
+  /** Too narrow for "Pickled": its tag is the cucumber alone. */
+  tight: boolean;
 };
 
 /** A laid row's owner: their cat, and their name tag under it, in a column of its own at the row's left. */
@@ -47,6 +57,8 @@ export type CtLayout = {
   small: number;
   avatar: number;
   opponents: Map<number, { x: number; y: number }>;
+  /** How the seats' name tags are drawn. Null on a TV, whose CSS sizes them. */
+  seatTag: SeatTag | null;
   tower: Rect;
   rug: Rect;
   deck: Pose;
@@ -66,7 +78,7 @@ export type CtLayout = {
   centre: { x: number; y: number };
   /** TV only: where "<Name>'s turn" sits. On a phone, a placeholder where today's cue is. */
   banner: Rect;
-  /** TV only: each seat in `opponents`, its cat with its name and score under it. On a phone, a placeholder: each cat's circle. */
+  /** Each seat in `opponents`: its cat with its name (and on a TV its score) under it, as wide as the name may be. */
   seats: Map<number, Rect>;
   /** TV only: as wide as the banner may grow for a long name, centred on it. On a phone, the banner. */
   bannerRoom: Rect;
@@ -100,6 +112,60 @@ export function towerLevels(rect: { w: number; h: number }, levels: number) {
  * out and a border) and a pickled cat's cucumber (a quarter of a tower and a bit).
  */
 export const towerReach = (w: number) => Math.max(12, Math.ceil(w * 0.28));
+
+/** The paw on a phone's table (`.table-menu`): the top-right corner of the safe area, with its shadow. */
+export const pawRect = (width: number, insets: Insets): Rect => ({ x: width - insets.right - 52, y: insets.top + 8, w: 44, h: 48 });
+/** What a seat keeps clear of the paw, and a name of the next seat's. */
+const PAW_GAP = 6;
+const TAG_GAP = 4;
+/** How far a cat's count and badges reach past it, both sides together, over its size (`.seat-avatar .count`, `.badge`, `.laid`). */
+const SEAT_WEAR = 0.22;
+
+/** A name's font on a screen `width` wide, where nothing limits it. */
+const nameFont = (width: number, text: number) => clamp(width * 0.032, 12.8 * text, 15.2 * text);
+
+/**
+ * A name tag for a seat `w` wide: the reader's text size, as far as a handful of letters still fit,
+ * and never under 11 px. A longer name ends in an ellipsis.
+ */
+export function seatTagOf(w: number, avatar: number, width: number, text = 1): SeatTag {
+  const pad = Math.round(clamp(w * 0.1, 5, 12));
+  const font = Math.min(nameFont(width, text), Math.max(11, (w - 2 * pad - 5) / 4.5));
+  // "Pickled" and its cucumber, in the tag's font (`.seat-avatar .pickled-tag`).
+  return { font: Math.round(font * 10) / 10, pad, tight: Math.max(11, avatar * 0.21) * 6.7 + 6 > w };
+}
+
+/** A name tag's height: its line, and its padding and border (`.name-tag`). */
+export const seatTagH = (tag: SeatTag) => Math.ceil(tag.font * 1.2 + 10);
+
+/**
+ * The other players across the top of a phone's table, from `left` to `right`, cats at most
+ * `avatar` wide: spread evenly, and short of the paw when the last of them would touch it. Each has
+ * a width of its own, so no name, count or badge reaches the next seat.
+ */
+export function seatRow(o: { seats: number[]; left: number; right: number; top: number; avatar: number; paw: Rect | null; width: number; text?: number }) {
+  const n = Math.max(o.seats.length, 1);
+  const plan = (right: number) => {
+    const slot = (right - o.left) / n;
+    const avatar = Math.round(Math.min(o.avatar, Math.max(34, (slot - TAG_GAP) / (1 + SEAT_WEAR))));
+    // Room for a 20-letter name where the row has it.
+    const w = Math.min(slot - TAG_GAP, Math.max(avatar * 2.2, nameFont(o.width, o.text ?? 1) * 14));
+    return { slot, avatar, w };
+  };
+  let p = plan(o.right);
+  const reach = Math.max(p.w, p.avatar * (1 + SEAT_WEAR)) / 2;
+  if (o.paw && o.right - p.slot / 2 + reach > o.paw.x - PAW_GAP) p = plan(Math.min(o.right, o.paw.x - PAW_GAP));
+  const tag = seatTagOf(p.w, p.avatar, o.width, o.text);
+  const opponents = new Map<number, { x: number; y: number }>();
+  const rects = new Map<number, Rect>();
+  o.seats.forEach((seat, i) => {
+    const x = o.left + p.slot * (i + 0.5);
+    opponents.set(seat, { x, y: o.top + p.avatar / 2 });
+    // The name sits over the cat's foot (6 px of it).
+    rects.set(seat, { x: x - p.w / 2, y: o.top, w: p.w, h: p.avatar - 6 + seatTagH(tag) });
+  });
+  return { avatar: p.avatar, opponents, seats: rects, tag };
+}
 
 /** A tray's count: its font, and the width kept for it at the tray's left. */
 export type TrayLabel = { font: number; w: number };
@@ -182,16 +248,33 @@ function shift(L: CtLayout, dx: number): CtLayout {
 export function ctLayout(input: CtInput): CtLayout {
   if (input.tv) return onTv(tvLayoutOn(input), input);
   const stage = Math.min(input.width, Math.max(input.height * 1.75, 360), 1500);
-  if (stage >= input.width - 1) return layoutOn(input);
+  // The paw stays in the screen's corner, on the stage or beside it.
+  const paw = input.strip ? null : pawRect(input.width, input.insets);
+  if (stage >= input.width - 1) return layoutOn(input, paw);
   const dx = (input.width - stage) / 2;
-  return shift(layoutOn({ ...input, width: stage, insets: { ...input.insets, left: 0, right: 0 } }), dx);
+  // The room beside the stage takes up the notch, or as much of it as there is room.
+  const past = (inset: number) => Math.max(0, inset - dx);
+  return shift(layoutOn({ ...input, width: stage, insets: { ...input.insets, left: past(input.insets.left), right: past(input.insets.right) } }, paw && { ...paw, x: paw.x - dx }), dx);
 }
 
-function layoutOn(input: CtInput): CtLayout {
+function layoutOn(input: CtInput, paw: Rect | null): CtLayout {
   const { width: W, height: H, insets } = input;
   const landscape = W > H * 1.15;
   const usable = H - insets.top - insets.bottom;
-  const avatar = Math.round(landscape ? clamp(usable / 8.5, 40, 84) : clamp(Math.min(W / 7.5, usable / 10), 46, 92));
+  const pad = 10;
+
+  // Opponents across the top.
+  const bandTop = insets.top + 8;
+  const { avatar, opponents, seats, tag: seatTag } = seatRow({
+    seats: input.opponents,
+    left: insets.left + pad,
+    right: W - insets.right - pad,
+    top: bandTop,
+    avatar: Math.round(landscape ? clamp(usable / 8.5, 40, 84) : clamp(Math.min(W / 7.5, usable / 10), 46, 92)),
+    paw,
+    width: W,
+    text: input.text,
+  });
   const bandH = avatar + 30;
   const small = landscape ? 0.6 : 0.56;
   // Card height from the height there is: the piles and the hand (a card each), the trays, the
@@ -203,17 +286,6 @@ function layoutOn(input: CtInput): CtLayout {
   const ch = Math.round(cw * 1.406);
   const sw = cw * small;
   const sh = ch * small;
-  const pad = 10;
-
-  // Opponents across the top.
-  const bandTop = insets.top + 8;
-  const opponents = new Map<number, { x: number; y: number }>();
-  const n = input.opponents.length;
-  const across = W - insets.left - insets.right - 2 * pad;
-  input.opponents.forEach((seat, i) => {
-    const x = insets.left + pad + (across * (i + 0.5)) / Math.max(n, 1);
-    opponents.set(seat, { x, y: bandTop + avatar / 2 });
-  });
 
   // The hand at the bottom.
   const handBase = H - insets.bottom - 10;
@@ -314,6 +386,7 @@ function layoutOn(input: CtInput): CtLayout {
     small,
     avatar,
     opponents,
+    seatTag,
     tower,
     rug,
     deck,
@@ -329,7 +402,7 @@ function layoutOn(input: CtInput): CtLayout {
     centre: { x: cx, y: cy },
     // The cue the phone table draws today, centred over the trays or the hand.
     banner: { x: W / 2 - 160, y: cueY, w: 320, h: 30 },
-    seats: new Map([...opponents].map(([k, at]) => [k, { x: at.x - avatar / 2, y: at.y - avatar / 2, w: avatar, h: avatar }])),
+    seats,
     bannerRoom: { x: W / 2 - 160, y: cueY, w: 320, h: 30 },
     menu: { x: 0, y: 0, w: 0, h: 0 },
   };
@@ -528,6 +601,7 @@ function tvLayoutOn(input: CtInput): CtLayout {
     small: lw / cw,
     avatar,
     opponents,
+    seatTag: null,
     tower,
     rug: { x: cx - rugSize / 2, y: cy - rugSize / 2, w: rugSize, h: rugSize },
     deck,
