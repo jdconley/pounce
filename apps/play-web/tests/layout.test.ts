@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { ctControllerLayout } from "../src/table/ct-controller-layout";
-import { ctLayout, fan, towerReach, trayLabelRect, trayPoses, tvMenu } from "../src/table/ct-layout";
+import { ctLayout, fan, pawRect, seatTagH, towerReach, trayLabelRect, trayPoses, tvMenu } from "../src/table/ct-layout";
 import { tilesLayout } from "../src/table/tiles-layout";
 
 const portrait = { top: 47, right: 0, bottom: 34, left: 0 };
@@ -592,5 +592,65 @@ describe("Cat Tower trays: the count is never under the cards", () => {
     expect(at(1.625).w).toBeGreaterThan(at(1).w);
     const tablet = ctControllerLayout({ width: 820, height: 1180, insets: { top: 24, right: 0, bottom: 20, left: 0 }, handCount: 8, trays: 2, step: "play" });
     expect(tablet.trayLabel.font).toBeGreaterThan(at(1).font);
+  });
+});
+
+describe("the other players across the top of a phone's table", () => {
+  const TEXT = [1, 1.625] as const;
+  const SCREENS = [...SIZES, [375, 667], [820, 1180], [1180, 820], [667, 375], [700, 390]] as const;
+  type Row = { avatar: number; opponents: Map<number, { x: number; y: number }>; seats: Map<number, Box>; seatTag: { font: number; pad: number; tight: boolean } | null };
+  const GAMES: { name: string; most: number; at: (width: number, height: number, n: number, text: number, strip?: boolean) => Row }[] = [
+    { name: "Cat Tower", most: 5, at: (width, height, n, text, strip) => ctLayout({ width, height, insets: insetsFor(width, height), opponents: seatsOf(n), handCount: 10, trays: 2, laid: [], text, strip }) },
+    { name: "Tuna Tiles", most: 3, at: (width, height, n, text, strip) => tilesLayout({ width, height, insets: insetsFor(width, height), opponents: seatsOf(n), sets: [3, 4], rack: 14, text, strip }) },
+  ];
+  const CASES = GAMES.flatMap((g) => SCREENS.flatMap(([w, h]) => TEXT.flatMap((text) => seatsOf(g.most).map((i) => [g.name, w, h, text, i + 1] as const))));
+  const game = (name: string) => GAMES.find((g) => g.name === name)!;
+  /** A cat with what it wears: its count past its right, a badge past its left. */
+  const worn = (at: { x: number; y: number }, size: number): Box => ({ x: at.x - size * 0.6, y: at.y - size / 2, w: size * 1.22, h: size });
+
+  test.each(CASES)("%s at %i x %i, text %d, %i of them: apart, on screen and clear of the paw", (name, width, height, text, n) => {
+    const L = game(name).at(width, height, n, text);
+    const insets = insetsFor(width, height);
+    expect([...L.opponents.keys()]).toEqual(seatsOf(n));
+    const boxes = seatsOf(n).map((s) => [L.seats.get(s)!, worn(L.opponents.get(s)!, L.avatar)]);
+    for (const [a, b] of pairs(boxes)) for (const p of a) for (const q of b) expect(overlaps(p, q), `${JSON.stringify(p)} and ${JSON.stringify(q)}`).toBe(false);
+    for (const p of boxes.flat()) {
+      expect(overlaps(p, pawRect(width, insets)), `${JSON.stringify(p)} and the paw`).toBe(false);
+      expect(p.x).toBeGreaterThanOrEqual(insets.left);
+      expect(p.x + p.w).toBeLessThanOrEqual(width - insets.right);
+    }
+  });
+
+  test.each(CASES)("%s at %i x %i, text %d, %i of them: a name has room to be read", (name, width, height, text, n) => {
+    const L = game(name).at(width, height, n, text);
+    const tag = L.seatTag!;
+    expect(tag.font).toBeGreaterThanOrEqual(11);
+    // Three letters or more and the ellipsis, on the smallest phone with the most players.
+    expect(L.seats.get(0)!.w - 2 * tag.pad - 5).toBeGreaterThanOrEqual(tag.font * 2.8);
+    expect(L.seats.get(0)!.h).toBe(L.avatar - 6 + seatTagH(tag));
+    expect(L.avatar).toBeGreaterThanOrEqual(34);
+  });
+
+  test("the row is centred while the paw is out of its way, and moves over only when it must", () => {
+    for (const g of GAMES) expect(g.at(390, 844, 1, 1).opponents.get(0)!.x).toBeCloseTo(195);
+    // On a wide screen the paw is beside the table, not on it.
+    const wide = ctLayout({ width: 2560, height: 1440, insets: none, opponents: seatsOf(5), handCount: 10, trays: 0, laid: [] });
+    expect(wide.opponents.get(2)!.x).toBeCloseTo(1280);
+    // With the Cards | Table switch over the table, the paw is up there with it.
+    for (const g of GAMES) {
+      const row = g.at(375, 667, g.most, 1, true);
+      expect((row.opponents.get(0)!.x + row.opponents.get(g.most - 1)!.x) / 2).toBeCloseTo(187.5);
+    }
+  });
+
+  test("a larger text size makes the names larger where there is room", () => {
+    for (const g of GAMES) expect(g.at(820, 1180, 2, 1.625).seatTag!.font).toBeGreaterThan(g.at(820, 1180, 2, 1).seatTag!.font);
+  });
+
+  test("where a seat is too narrow for the word, Pickled is the cucumber alone", () => {
+    const at = (width: number, height: number, n: number) => game("Cat Tower").at(width, height, n, 1).seatTag!.tight;
+    expect(at(375, 667, 5)).toBe(true);
+    expect(at(375, 667, 2)).toBe(false);
+    expect(at(820, 1180, 5)).toBe(false);
   });
 });

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { bwLayout, lastSpot, MIN_SHOW, type BwLayout } from "../src/table/bw-layout";
 import { othersInOrder } from "../src/table/bw-model";
+import { pawRect } from "../src/table/ct-layout";
 
 import type { Rect } from "../src/table/drag";
 
@@ -54,6 +55,7 @@ describe("the Birdwatch table fits every screen", () => {
             for (let j = i + 1; j < rects.length; j++) expect(overlaps(rects[i]!, rects[j]!, 4), `seats ${i} and ${j}`).toBe(false);
             expect(overlaps(rects[i]!, L.panel), `seat ${i} and the panel`).toBe(false);
             expect(overlaps(rects[i]!, L.strip), `seat ${i} and the strip`).toBe(false);
+            expect(overlaps(rects[i]!, pawRect(W, insets)), `seat ${i} and the paw`).toBe(false);
           }
           // The sill has room for a trick, and its cards stay inside it.
           expect(L.sill.w).toBeGreaterThan(L.cw * L.sillScale * 1.4);
@@ -71,6 +73,11 @@ describe("the Birdwatch table fits every screen", () => {
       }
     }
   }
+
+  test("on the smallest phones six players' cats stay big beside the paw", () => {
+    expect(layoutFor(375, 667, NONE, 6, 10).avatar).toBeGreaterThanOrEqual(54);
+    expect(layoutFor(430, 932, PHONE, 6, 10).avatar).toBeGreaterThanOrEqual(60);
+  });
 
   test("17 cards on a 320 px phone go in two rows, big enough to read", () => {
     const L = layoutFor(320, 568, NONE, 5, 17);

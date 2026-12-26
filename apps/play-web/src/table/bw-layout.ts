@@ -5,7 +5,7 @@
  * screen's size and what is on it, like ct-layout.ts: tested without a browser, computed once per
  * change, never per frame.
  */
-import { fan, TV, TV_H, TV_MENU, TV_W, bannerRoomOf, tvMap, type Insets } from "./ct-layout";
+import { fan, pawRect, seatTagOf, TV, TV_H, TV_MENU, TV_W, bannerRoomOf, tvMap, type Insets, type SeatTag } from "./ct-layout";
 
 import type { Rect } from "./drag";
 import type { Pose } from "./motion";
@@ -24,6 +24,8 @@ export type BwInput = {
   tv?: boolean;
   /** The phone's Cards view while a TV shows the table: no window or sill, a bigger hand. */
   cards?: boolean;
+  /** The reader's text size against the default (the root font over 16 px). */
+  text?: number;
 };
 
 export type BwLayout = {
@@ -35,6 +37,8 @@ export type BwLayout = {
   /** Each other seat: its cat's centre, and the box its cat, name and sign take. */
   seats: Map<number, { x: number; y: number }>;
   seatRects: Map<number, Rect>;
+  /** How the seats' name tags are drawn. Null on a TV, whose CSS sizes them. */
+  seatTag: SeatTag | null;
   /** The window the cats sit around, and the sill inside it where the trick lands. */
   window: Rect;
   sill: Rect;
@@ -132,6 +136,8 @@ function ring(seats: number[], angles: number[], c: { x: number; y: number }, rx
 }
 
 const MIN_AVATAR = 34;
+/** What a seat keeps clear of the paw. */
+const PAW_GAP = 2;
 
 /** A seat's box for a cat `avatar` wide: the cat, its name under it, its bid sign over its corner. */
 const seatBox = (avatar: number) => ({ w: Math.round(avatar * 1.6), h: avatar + 30 });
@@ -153,20 +159,32 @@ function sillAmong(window: Rect, rects: Rect[]): Rect {
 /**
  * The others' seats and the sill they leave. Tries the ring (cats beside the sill and over it),
  * then a row along the window's top, each with cats as big as `avatar0` and smaller, and takes
- * the first that overlaps nothing and leaves the sill room for a trick.
+ * the first that overlaps nothing and leaves the sill room for a trick. A seat that would touch
+ * the paw moves just clear of it.
  */
-function placeSeats(others: number[], window: Rect, avatar0: number, cw: number, ch: number, short: boolean) {
+function placeSeats(others: number[], window: Rect, paw: Rect, avatar0: number, cw: number, ch: number, short: boolean) {
   const c = { x: window.x + window.w / 2, y: window.y + window.h / 2 };
   const roomy = (sill: Rect) => sill.w >= cw * 0.42 * 2.3 && sill.h >= ch * 0.42 * 1.95;
   const tryRing = (avatar: number) => {
     const { w, h } = seatBox(avatar);
     const angles = phoneAngles(others.length);
     const { centres, rects } = ring(others, angles, c, Math.max(0, window.w / 2 - w / 2), Math.max(0, window.h / 2 - h / 2), avatar, w, h);
+    for (const [s, r] of rects) {
+      const left = r.x + r.w - (paw.x - PAW_GAP);
+      const down = paw.y + paw.h + PAW_GAP - r.y;
+      if (left <= 0 || down <= 0) continue;
+      const [dx, dy] = left < down ? [-left, 0] : [0, down];
+      const at = centres.get(s)!;
+      rects.set(s, { ...r, x: r.x + dx, y: r.y + dy });
+      centres.set(s, { x: at.x + dx, y: at.y + dy });
+    }
     return { seats: centres, seatRects: rects, angles, avatar, sill: sillAmong(window, [...rects.values()]) };
   };
   const tryRow = (avatar: number) => {
     const { w, h } = seatBox(avatar);
-    const slot = window.w / Math.max(others.length, 1);
+    // Short of the paw, where it is over the window.
+    const right = paw.y < window.y + h && paw.x < window.x + window.w ? paw.x - PAW_GAP : window.x + window.w;
+    const slot = (right - window.x) / Math.max(others.length, 1);
     const seats = new Map<number, { x: number; y: number }>();
     const seatRects = new Map<number, Rect>();
     others.forEach((s, i) => {
@@ -458,7 +476,8 @@ function phoneOn(input: BwInput): BwLayout {
 
   // The others around the window, from my left over the top to my right; or, where the window is
   // too short for that, in a row along its top. Cats shrink before anything overlaps.
-  const placed = placeSeats(input.others, window, avatar0, cw, ch, column);
+  const menu = { x: W - insets.right - 52, y: insets.top, w: 52, h: 52 };
+  const placed = placeSeats(input.others, window, pawRect(W, insets), avatar0, cw, ch, column);
   const { seats, seatRects, angles, avatar } = placed;
   // The sill is as big as a trick needs, centred in the room the cats leave: the window shows round it.
   const room = placed.sill;
@@ -470,7 +489,6 @@ function phoneOn(input: BwInput): BwLayout {
   const slots = slotsFor(sill, slotSeats, cw, ch, sillScale);
   const badge = Math.round(clamp(Math.min(sill.w, sill.h) * 0.3, 40, 64));
   const trump = { x: sill.x + 4, y: sill.y + 4, w: badge, h: badge };
-  const menu = { x: W - insets.right - 52, y: insets.top, w: 52, h: 52 };
   // The last trick waits in the sky in whatever room the rest leaves it, its cards no bigger than
   // 0.85 of the sill's: nothing else moves or shrinks for it.
   const maxCard = cw * sillScale * 0.85;
@@ -491,6 +509,7 @@ function phoneOn(input: BwInput): BwLayout {
     avatar,
     seats,
     seatRects,
+    seatTag: seatTagOf(seatBox(avatar).w, avatar, W, input.text),
     window,
     sill,
     slots,
@@ -541,6 +560,7 @@ function cardsOn(input: BwInput): BwLayout {
     avatar: 0,
     seats: new Map(),
     seatRects: new Map(),
+    seatTag: null,
     window: empty,
     sill: empty,
     slots: new Map(),
@@ -628,6 +648,7 @@ function tvBird(input: BwInput): BwLayout {
     avatar: Math.round(avatar * u),
     seats: new Map([...centres].map(([k, v]) => [k, at(v)])),
     seatRects: new Map([...rects].map(([k, v]) => [k, box(v)])),
+    seatTag: null,
     window: box(window),
     sill: box(sill),
     slots: new Map([...slots].map(([k, v]) => [k, at(v)])),

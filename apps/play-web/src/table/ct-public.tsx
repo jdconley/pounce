@@ -15,7 +15,7 @@ import { aimedGroup } from "./ct-moves";
 import { CardFace, cardLabel } from "./faces";
 import { transformOf, type Motion, type MoveStyle, type Pose } from "./motion";
 import { usePickled } from "./pickled";
-import { seatCat, seatName, SeatAvatar } from "./seat";
+import { seatCat, seatName, SeatAvatar, seatStyle } from "./seat";
 import { Flights, RoundOver, type Flight } from "./shared";
 
 import type { CtLayout, LaidOwner as LaidOwnerRoom } from "./ct-layout";
@@ -231,7 +231,7 @@ export function CtTable(props: CtPublicProps & Partial<CtHandProps>) {
       <Tower seats={room.seats} phase={g.phase} rect={L.tower} turn={g.turn} pickled={pickled} />
 
       {[...L.opponents].map(([s, at]) => (
-        <div class="avatar-at" style={{ transform: `translate3d(${at.x - L.avatar / 2}px, ${at.y - L.avatar / 2}px, 0)`, ["--seat-w" as string]: `${L.seats.get(s)?.w ?? L.avatar}px` }}>
+        <div class="avatar-at" style={{ transform: `translate3d(${at.x - L.avatar / 2}px, ${at.y - L.avatar / 2}px, 0)`, ...seatStyle(L.seats.get(s)?.w ?? L.avatar, L.seatTag) }}>
           <SeatAvatar
             seat={s}
             info={room.seats[s]}
@@ -241,6 +241,7 @@ export function CtTable(props: CtPublicProps & Partial<CtHandProps>) {
             score={props.scores ? g.scores[s] : undefined}
             laid={Boolean(g.laid[s])}
             pickled={pickled[s]}
+            tight={L.seatTag?.tight}
             out={g.forfeited[s]}
             target={hover?.kind === "seat" && hover.seat === s}
             onClick={props.onSeat ? () => props.onSeat!(s) : undefined}

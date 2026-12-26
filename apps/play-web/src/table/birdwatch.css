@@ -351,13 +351,6 @@
   z-index: 20;
 }
 
-.bw-seat .name-tag {
-  max-width: var(--seat-w, calc(var(--avatar) * 1.6));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .bw-seat.ribboned .name-tag {
   box-shadow: 0 0 0 3px var(--ribbon), 0 3px 0 3px var(--ink);
 }
@@ -391,6 +384,26 @@
   text-align: center;
   transform: rotate(-6deg);
   box-shadow: 0 3px 0 var(--ink);
+}
+
+/* On a phone's table the window's top is the screen's: the sign stays on it, off the name beside it
+   and this cat's count, and the dealer's chip fits between it and this cat's name. */
+.bw-table:not(.bw-tv) .bw-sign {
+  top: calc(var(--avatar) * -0.05);
+  left: calc(var(--avatar) * -0.22);
+  padding: 1px 4px;
+}
+
+.bw-table:not(.bw-tv) .bw-sign.pass {
+  font-size: calc(var(--avatar) * 0.23);
+}
+
+.bw-table:not(.bw-tv) .bw-sign.missed {
+  font-size: calc(var(--avatar) * 0.2);
+}
+
+.bw-table:not(.bw-tv) .bw-dealer {
+  top: calc(var(--avatar) * 0.48);
 }
 
 .bw-sign.high {

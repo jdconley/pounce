@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { firstRun, ownAddress, standInServer } from "./helpers";
+import { longNames, SEAT_SIZES, seatsApart, sized } from "./seat-boxes";
 
 import type { RoomView, ServerMessage } from "@pounce/play-api/protocol";
 import type { GameEvent } from "@pounce/play-api/rules/engine";
@@ -505,5 +506,65 @@ test.describe("nothing overlaps", () => {
         if (SHOTS) await page.screenshot({ path: `${SHOTS}/tray-count-${size.name}${tv ? "-cards" : ""}-${info.project.name}.png` });
       });
     }
+  }
+});
+
+/**
+ * A full table: five others across the top, every name long, every count two digits, with every
+ * badge a seat can wear, clear of each other and of the paw.
+ */
+test.describe("six players: the seats across the top are apart", () => {
+  test.beforeEach(() => {
+    const name = test.info().project.name;
+    test.skip(name !== "android-chrome" && name !== "iphone-safari", "phone sizes, set here, in Blink and WebKit");
+  });
+
+  for (const size of SEAT_SIZES) {
+    test(`${size.name}: no cat, count, badge or name on another or on the paw`, async ({ page }, info) => {
+      await sized(page, size);
+      const { send } = await standInServer(page);
+      const six = game({
+        phase: [0, 2, 1, 3, 4, 5],
+        scores: [0, 0, 0, 0, 0, 0],
+        laid: [null, null, [{ kind: "set", cards: [7, 19, 31], value: 8 }], null, null, [{ kind: "set", cards: [10, 22, 34], value: 11 }]],
+        handCounts: [8, 10, 11, 10, 12, 10],
+        pendingSkip: [false, false, false, true, false, false],
+        forfeited: [false, false, false, false, false, false],
+        dealer: 5,
+        turn: 5,
+        step: "draw",
+      });
+      send({ t: "snapshot", protocol: 1, seq: 1, room: room(six, { seats: longNames(6) }) });
+      await page.goto("/play/t/BCDFG");
+      await expect(page.locator(".card.mine .card-inner")).toHaveCount(8);
+      await expect(page.locator(".seat-avatar.pickled")).toHaveCount(1);
+      if (SHOTS) {
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: `${SHOTS}/cat-tower-${size.name}-${info.project.name}.png` });
+      }
+      await seatsApart(page, 5);
+    });
+
+    test(`${size.name}: "Skip whose turn?" keeps its names apart`, async ({ page }, info) => {
+      await sized(page, size);
+      const { send } = await standInServer(page);
+      const six = game({ phase: [0, 0, 0, 0, 0, 0], scores: [0, 0, 0, 0, 0, 0], laid: Array(6).fill(null), handCounts: [8, 10, 10, 10, 10, 10], pendingSkip: Array(6).fill(false), forfeited: Array(6).fill(false), dealer: 5 });
+      send({ t: "snapshot", protocol: 1, seq: 1, room: room(six, { seats: longNames(6) }) });
+      await page.goto("/play/t/BCDFG");
+      await expect(page.locator(".card.mine .card-inner")).toHaveCount(8);
+      const cucumber = page.locator('.card.mine .card-inner[aria-label*="ucumber"]');
+      await cucumber.press("Enter");
+      await expect(cucumber).toHaveAttribute("aria-pressed", "true");
+      await page.locator("#discard").click();
+      await expect(page.locator(".skip-seats .name-tag")).toHaveCount(5);
+      await page.waitForTimeout(400);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/skip-pick-${size.name}-${info.project.name}.png` });
+      const names = await page.locator(".skip-seats .name-tag").evaluateAll((els) => els.map((el) => ({ what: el.textContent, ...el.getBoundingClientRect().toJSON() })) as { what: string; left: number; right: number; top: number; bottom: number }[]);
+      for (const [i, a] of names.entries()) {
+        expect(a.left, a.what).toBeGreaterThanOrEqual(0);
+        expect(a.right, a.what).toBeLessThanOrEqual(size.viewport.width);
+        for (const b of names.slice(i + 1)) expect(a.right > b.left && b.right > a.left && a.bottom > b.top && b.bottom > a.top, `${a.what} and ${b.what}`).toBe(false);
+      }
+    });
   }
 });

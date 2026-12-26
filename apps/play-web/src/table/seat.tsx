@@ -2,7 +2,15 @@ import { art, catArt, RINGS, type CatPose } from "../lib/art";
 
 import { seatCat, seatName, type SeatInfo } from "./seat-names";
 
+import type { SeatTag } from "./ct-layout";
+
 export { othersAround, seatCat, seatKeys, seatName, type SeatInfo } from "./seat-names";
+
+/** What a seat's CSS reads: how wide its name may be, and the tag's font and padding (a TV's CSS has its own). */
+export const seatStyle = (width: number, tag: SeatTag | null): Record<string, string> => ({
+  "--seat-w": `${width}px`,
+  ...(tag ? { "--tag-font": `${tag.font}px`, "--tag-pad": `${tag.pad}px` } : {}),
+});
 
 export function seatPose(s: SeatInfo | undefined, turn: boolean, pickled = false): CatPose {
   if (s?.presence === "asleep") return "asleep";
@@ -28,6 +36,8 @@ export function SeatAvatar(props: {
   laid?: boolean;
   /** A Cucumber skips (or just skipped) their turn. */
   pickled?: boolean;
+  /** No room for the word "Pickled": the cucumber alone. */
+  tight?: boolean;
   out?: boolean;
   /** A drop target is over this seat (a Cucumber aimed at it). */
   target?: boolean;
@@ -67,12 +77,13 @@ export function SeatAvatar(props: {
       {props.score !== undefined ? <span class="score">{props.score}</span> : null}
       <span class="ring" style={{ width: `${size}px`, height: `${size}px` }}>
         <img src={catArt(seatCat(info), seatPose(info, props.turn, props.pickled))} alt="" width={size} height={size} draggable={false} decoding="async" />
-        {badge ? <img class="badge" src={art(badge)} alt="" /> : null}
+        {/* A weak or lost connection takes the badge's place: only a player on another phone has one. */}
+        {badge && !info?.link ? <img class="badge" src={art(badge)} alt="" /> : null}
         {props.count !== undefined ? <span class="count">{props.count}</span> : null}
         {props.pickled ? (
-          <span class="pickled-tag" aria-hidden="true">
+          <span class={`pickled-tag ${props.tight ? "tight" : ""}`} aria-hidden="true">
             <img src={art("badge-skip")} alt="" />
-            Pickled
+            {props.tight ? null : "Pickled"}
           </span>
         ) : null}
         {props.laid ? <img class="laid" src={art("badge-laid")} alt="" /> : null}

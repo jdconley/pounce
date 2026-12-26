@@ -22,7 +22,7 @@ import { inside, press, useLatest, type Point } from "./drag";
 import { PieceFace, pieceLabel } from "./faces";
 import { Motion, transformOf, wiggle, type Pose } from "./motion";
 import { othersAround, seatName } from "./seat";
-import { Curtain } from "./shared";
+import { Curtain, useTextScale } from "./shared";
 import { checkDraft, OPENING_POINTS, placedThisTurn, sameDraft, sortRack, tilesAimOf, toNewSet, toRack, toSet, type Draft } from "./tiles-draft";
 import { tilesLayout } from "./tiles-layout";
 import { aimTable as aimOf, TilesTableBase, tilesStyle, type PieceLook, type TilesHover } from "./tiles-public";
@@ -42,6 +42,7 @@ export function TilesTable(props: { store: RoomStore; state: RoomState; sounds?:
   const room = state.room!;
   const v = room.tiles as TilesView;
   const [rootRef, size] = useSize<HTMLDivElement>();
+  const text = useTextScale();
   const safe = useInsets();
   const insets = useMemo(() => ({ ...safe, top: safe.top + (props.topInset ?? 0) }), [safe, props.topInset]);
   const motion = useMemo(() => new Motion(reducedMotion), []);
@@ -123,8 +124,10 @@ export function TilesTable(props: { store: RoomStore; state: RoomState; sounds?:
         opponents,
         sets: shownTable.map((s) => s.length),
         rack: rackIds.length,
+        text,
+        strip: Boolean(props.topInset),
       }),
-    [size.width, size.height, insets, opponents.join(), shownTable.map((s) => s.length).join(), rackIds.length],
+    [size.width, size.height, insets, opponents.join(), shownTable.map((s) => s.length).join(), rackIds.length, text, props.topInset],
   );
 
   // The rack's own event (the table's are TilesPublic's): your turn.

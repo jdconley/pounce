@@ -13,7 +13,7 @@ import { mySeats } from "../store/lobby";
 
 import { PieceFace, pieceLabel } from "./faces";
 import { transformOf, type Motion, type Pose } from "./motion";
-import { seatName, SeatAvatar } from "./seat";
+import { seatName, SeatAvatar, seatStyle } from "./seat";
 import { ghostOf } from "./tiles-draft";
 
 import type { TilesLayout } from "./tiles-layout";
@@ -174,7 +174,7 @@ export function TilesTableBase(props: TilesPublicProps & Partial<TilesHandProps>
   return (
     <>
       {[...L.opponents].map(([s, at]) => (
-        <div class="avatar-at" style={{ transform: `translate3d(${at.x - L.avatar / 2}px, ${at.y - L.avatar / 2}px, 0)`, ["--seat-w" as string]: `${L.seats.get(s)?.w ?? L.avatar}px` }}>
+        <div class="avatar-at" style={{ transform: `translate3d(${at.x - L.avatar / 2}px, ${at.y - L.avatar / 2}px, 0)`, ...seatStyle(L.seats.get(s)?.w ?? L.avatar, L.seatTag) }}>
           <SeatAvatar seat={s} info={room.seats[s]} size={L.avatar} turn={v.turn === s && v.status === "playing"} count={v.rackCounts[s]} score={props.scores ? v.scores[s] : undefined} out={v.forfeited[s]} />
         </div>
       ))}

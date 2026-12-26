@@ -3,7 +3,7 @@
  * flowing in rows inside the rope, the toy box, the controls and the rack. Pure geometry, like
  * ct-layout.ts.
  */
-import { bannerRoomOf, TV, TV_H, TV_MENU, TV_SEATS, TV_W, tvMap, type Insets } from "./ct-layout";
+import { bannerRoomOf, pawRect, seatRow, type SeatTag, TV, TV_H, TV_MENU, TV_SEATS, TV_W, tvMap, type Insets } from "./ct-layout";
 
 import type { Rect } from "./drag";
 import type { Pose } from "./motion";
@@ -17,6 +17,10 @@ export type TilesInput = {
   rack: number;
   /** A TV across the room: every seat in `opponents`, no rack, sized for the couch. */
   tv?: boolean;
+  /** The reader's text size against the default (the root font over 16 px). */
+  text?: number;
+  /** The Cards | Table switch has a strip of its own over the table, with the paw in it. */
+  strip?: boolean;
 };
 
 export type TilesLayout = {
@@ -25,6 +29,8 @@ export type TilesLayout = {
   ph: number;
   avatar: number;
   opponents: Map<number, { x: number; y: number }>;
+  /** How the seats' name tags are drawn. Null on a TV, whose CSS sizes them. */
+  seatTag: SeatTag | null;
   board: Rect;
   pool: { x: number; y: number; size: number };
   sets: { rect: Rect; poses: Pose[] }[];
@@ -34,7 +40,7 @@ export type TilesLayout = {
   rackRect: Rect;
   /** TV only: where "<Name>'s turn" sits. On a phone, a placeholder where today's cue is. */
   banner: Rect;
-  /** TV only: each seat in `opponents`, its cat with its name and score under it. On a phone, a placeholder: each cat's circle. */
+  /** Each seat in `opponents`: its cat with its name (and on a TV its score) under it, as wide as the name may be. */
   seats: Map<number, Rect>;
   /** TV only: as wide as the banner may grow for a long name, centred on it. On a phone, the banner. */
   bannerRoom: Rect;
@@ -88,14 +94,18 @@ export function tilesLayout(input: TilesInput): TilesLayout {
   const { width: W, height: H, insets } = input;
   const landscape = W > H * 1.15;
   const pad = 10;
-  const avatar = Math.round(clamp(Math.min(W / 7, H / 10), 46, 84));
   const bandTop = insets.top + 8;
-  const bandH = avatar + 30;
-  const opponents = new Map<number, { x: number; y: number }>();
-  const across = W - insets.left - insets.right - 2 * pad;
-  input.opponents.forEach((seat, i) => {
-    opponents.set(seat, { x: insets.left + pad + (across * (i + 0.5)) / Math.max(input.opponents.length, 1), y: bandTop + avatar / 2 });
+  const { avatar, opponents, seats, tag: seatTag } = seatRow({
+    seats: input.opponents,
+    left: insets.left + pad,
+    right: W - insets.right - pad,
+    top: bandTop,
+    avatar: Math.round(clamp(Math.min(W / 7, H / 10), 46, 84)),
+    paw: input.strip ? null : pawRect(W, insets),
+    width: W,
+    text: input.text,
   });
+  const bandH = avatar + 30;
 
   // Rack pieces are drawn a little bigger than the table's, as big as the rack's share of the
   // height allows: more to a row when the screen is wide, smaller when it is short.
@@ -141,6 +151,7 @@ export function tilesLayout(input: TilesInput): TilesLayout {
     ph,
     avatar,
     opponents,
+    seatTag,
     board,
     pool: { x: board.x + board.w - poolSize - 10, y: board.y + 12, size: poolSize },
     sets: laid.sets,
@@ -151,7 +162,7 @@ export function tilesLayout(input: TilesInput): TilesLayout {
     rackRect,
     // The cue the phone table draws today, at the foot of the board.
     banner: { x: W / 2 - 160, y: board.y + board.h - 40, w: 320, h: 30 },
-    seats: new Map([...opponents].map(([k, at]) => [k, { x: at.x - avatar / 2, y: at.y - avatar / 2, w: avatar, h: avatar }])),
+    seats,
     bannerRoom: { x: W / 2 - 160, y: board.y + board.h - 40, w: 320, h: 30 },
     menu: { x: 0, y: 0, w: 0, h: 0 },
   };
@@ -206,6 +217,7 @@ function tvTiles(input: TilesInput): TilesLayout {
     ph: Math.round(ph * u),
     avatar: Math.round(avatar * u),
     opponents: new Map([...opponents].map(([k, v]) => [k, at(v)])),
+    seatTag: null,
     board: box(board),
     // The toy box at the strip's left end; its right end is the menu's corner.
     pool: { ...at({ x: board.x, y: stripY }), size: stripH * u },
