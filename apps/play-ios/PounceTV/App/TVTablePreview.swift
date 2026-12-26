@@ -55,7 +55,7 @@ enum TVTablePreview {
         room.game = game
         room.youAreHost = false
         room.screen = true
-        return room
+        return DemoFixtures.short(room)
     }
 
     /// Birdwatch for 4, 5 or 6 players as a TV sees it: mid-trick (four), the partner called and

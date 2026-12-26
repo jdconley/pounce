@@ -76,7 +76,7 @@ enum TVDemo: Equatable {
         game.handCounts = Array(repeating: 0, count: n)
         game.forfeited = Array(repeating: false, count: n)
         room.game = game
-        return room
+        return DemoFixtures.short(room)
     }
 }
 

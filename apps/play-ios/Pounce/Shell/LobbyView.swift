@@ -204,7 +204,8 @@ struct LobbyView: View {
                 if side {
                     HStack(spacing: 24) {
                         infoPanel(height: geo.size.height)
-                            .frame(width: min(geo.size.width * 0.34, 420))
+                            // Wide enough for the host's tray with all its ways, so it never runs off the edge.
+                            .frame(width: min(geo.size.width * 0.4, 470))
                         rug
                             .frame(maxWidth: min(geo.size.height * 1.15, 900))
                             .allowsHitTesting(interactive)
@@ -604,6 +605,7 @@ struct LobbyView: View {
         ) { next in
             session.send(.setOptions(RoomOptions(levels: next)))
         }
+        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: 300)
     }
 
